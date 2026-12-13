@@ -34,19 +34,25 @@ class WidgetSyncJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         return when (params.jobId) {
             JOB_RINGER_URI -> {
-                WidgetRenderExecutor.launchRender {
-                    BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
-                }
                 ensureRingerSyncScheduled(applicationContext)
-                false
+                serviceScope.launch {
+                    WidgetRenderExecutor.runRender {
+                        BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+                    }
+                    jobFinished(params, false)
+                }
+                true
             }
 
             JOB_TOGGLES_URI -> {
-                WidgetRenderExecutor.launchRender {
-                    BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
-                }
                 syncTogglesSchedule(applicationContext)
-                false
+                serviceScope.launch {
+                    WidgetRenderExecutor.runRender {
+                        BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
+                    }
+                    jobFinished(params, false)
+                }
+                true
             }
 
             JOB_BOOST_CALM_RESET -> {

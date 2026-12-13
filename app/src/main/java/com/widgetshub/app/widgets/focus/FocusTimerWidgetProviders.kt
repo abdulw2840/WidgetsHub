@@ -11,6 +11,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.widgetshub.app.R
+import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
 
@@ -18,6 +19,11 @@ import com.widgetshub.app.widgets.WidgetThemeStyle
 abstract class BaseFocusTimerWidgetProvider(
     private val themeStyle: WidgetThemeStyle,
 ) : AppWidgetProvider() {
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetPrefs.clearWidgetIds(context, appWidgetIds)
+    }
 
     override fun onUpdate(
         context: Context,

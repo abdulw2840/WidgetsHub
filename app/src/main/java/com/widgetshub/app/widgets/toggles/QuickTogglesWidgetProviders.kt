@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.RemoteViews
 import com.widgetshub.app.R
+import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.sync.WidgetSyncJobService
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
@@ -26,6 +27,11 @@ abstract class BaseQuickTogglesWidgetProvider(
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
         WidgetSyncJobService.syncTogglesSchedule(context)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetPrefs.clearWidgetIds(context, appWidgetIds)
     }
 
     override fun onUpdate(

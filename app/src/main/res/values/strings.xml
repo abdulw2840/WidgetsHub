@@ -12,11 +12,9 @@
     <string name="ringer_mode_silent">Silent</string>
     <string name="ringer_mode_vibrate">Vibrate</string>
     <string name="ringer_mode_sound">Sound</string>
-    <string name="ringer_mode_dnd_permission_needed">Allow notification policy access or grant root to set Silent mode without Do Not Disturb</string>
 
     <string name="ringer_config_title">Ringer Mode Widget</string>
     <string name="ringer_config_theme">Appearance</string>
-    <string name="ringer_theme_auto">Follow system</string>
     <string name="theme_short_auto">Auto</string>
     <string name="ringer_theme_light">Light</string>
     <string name="ringer_theme_dark">Dark</string>

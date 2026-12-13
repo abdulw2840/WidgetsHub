@@ -8,15 +8,13 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.coroutineScope
 import com.widgetshub.app.R
+import com.widgetshub.app.WidgetsHubApp
 import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.sync.WidgetSyncJobService
 import com.widgetshub.app.widgets.WidgetAppearanceHelper
 import com.widgetshub.app.widgets.WidgetRenderExecutor
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** Configuration dialog reachable via Launcher Widget Settings or tapping "Set city". */
@@ -106,7 +104,7 @@ class WeatherConfigActivity : AppCompatActivity() {
                     WidgetAppearanceHelper.refreshAllWidgets(app)
                 }
             }
-            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            WidgetsHubApp.appScope.launch {
                 WeatherWidgetUpdater.refreshAll(app, forceFetch = true)
             }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {

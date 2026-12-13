@@ -5,7 +5,6 @@
     <color name="ringer_slot_bg">#FF222429</color>
     <color name="ringer_slot_stroke">#24FFFFFF</color>
     <color name="ringer_vibrate_fill">#FF424652</color>
-    <color name="ringer_inactive_icon">#AFCCD0D8</color>
     <color name="widget_text_primary">#FFF0F2F6</color>
     <color name="widget_text_secondary">#FFAEB4C0</color>
 

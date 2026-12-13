@@ -1,6 +1,5 @@
 package com.widgetshub.app.widgets.vitals
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter

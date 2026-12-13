@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import com.widgetshub.app.prefs.WidgetPrefs
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService
@@ -31,7 +33,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 class RootRingerManager private constructor(private val appContext: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val bindMutex = Mutex()
+    @Volatile
     private var serviceDeferred: Deferred<IRootRingerService>? = null
 
     @Volatile
@@ -182,7 +186,11 @@ class RootRingerManager private constructor(private val appContext: Context) {
                     }
                 }
                 cont.invokeOnCancellation {
-                    runCatching { RootService.unbind(connection) }
+                    if (Looper.myLooper() == Looper.getMainLooper()) {
+                        runCatching { RootService.unbind(connection) }
+                    } else {
+                        mainHandler.post { runCatching { RootService.unbind(connection) } }
+                    }
                     onDisconnected()
                 }
                 try {

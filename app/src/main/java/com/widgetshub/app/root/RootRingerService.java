@@ -321,7 +321,6 @@ public class RootRingerService extends RootService {
                 }
                 String name = pkgDir.getName();
                 if (name.equals(ownPkg)
-                        || name.startsWith("ai.antigem")
                         || name.startsWith("me.weishu")
                         || name.startsWith("com.topjohnwu")) {
                     continue;

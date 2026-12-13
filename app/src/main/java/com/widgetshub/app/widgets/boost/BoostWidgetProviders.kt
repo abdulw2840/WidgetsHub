@@ -20,6 +20,11 @@ abstract class BaseBoostWidgetProvider(
     private val themeStyle: WidgetThemeStyle,
 ) : AppWidgetProvider() {
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetPrefs.clearWidgetIds(context, appWidgetIds)
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,

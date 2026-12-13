@@ -64,7 +64,7 @@ class ShowcasePinActivity : AppCompatActivity() {
             this,
             cursor,
             callbackIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val accepted = mgr.requestPinAppWidget(providers[cursor], null, pi)
         if (!accepted) {

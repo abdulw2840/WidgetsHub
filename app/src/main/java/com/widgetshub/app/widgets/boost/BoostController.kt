@@ -290,7 +290,7 @@ object BoostController {
             }
             apps.forEach { info ->
                 val isSystem = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                if (!isSystem && info.packageName != ownPkg && !info.packageName.startsWith("ai.antigem")) {
+                if (!isSystem && info.packageName != ownPkg) {
                     targets.add(info.packageName)
                 }
             }

@@ -189,10 +189,6 @@ object WidgetPrefs {
     fun isClockDarkText(context: Context): Boolean =
         prefs(context).getBoolean("clock_dark_text", false)
 
-    fun setClockDarkText(context: Context, dark: Boolean) {
-        prefs(context).edit().putBoolean("clock_dark_text", dark).apply()
-    }
-
     fun getClockFont(context: Context, widgetId: Int = -1): Int {
         val sp = prefs(context)
         val def = sp.getInt("clock_font_id", 0)
@@ -484,5 +480,21 @@ object WidgetPrefs {
             .putBoolean("focus_break_phase", isBreakPhase)
             .putInt("focus_completed_sessions", completedSessions.coerceAtLeast(0))
             .apply()
+    }
+
+    /** Removes all per-widget-ID overrides when widgets are deleted from the launcher. */
+    fun clearWidgetIds(context: Context, appWidgetIds: IntArray) {
+        if (appWidgetIds.isEmpty()) return
+        val editor = prefs(context).edit()
+        for (id in appWidgetIds) {
+            if (id <= 0) continue
+            editor.remove("surface_mode_id_$id")
+                .remove("surface_opacity_id_$id")
+                .remove("text_contrast_id_$id")
+                .remove("clock_font_id_$id")
+                .remove("boost_shape_mode_$id")
+                .remove("focus_shape_mode_$id")
+        }
+        editor.apply()
     }
 }

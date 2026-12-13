@@ -15,8 +15,6 @@ import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.root.RootRingerManager
 import com.widgetshub.app.widgets.WidgetAppearanceHelper
 import com.widgetshub.app.widgets.WidgetRenderExecutor
-import com.widgetshub.app.widgets.boost.BaseBoostWidgetProvider
-import com.widgetshub.app.widgets.weather.WeatherWidgetUpdater
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.launch

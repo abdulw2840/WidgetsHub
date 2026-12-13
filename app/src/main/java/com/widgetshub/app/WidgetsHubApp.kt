@@ -22,6 +22,9 @@ import com.widgetshub.app.widgets.ringer.BaseRingerModeWidgetProvider
 import com.widgetshub.app.widgets.toggles.BaseQuickTogglesWidgetProvider
 import com.widgetshub.app.widgets.vitals.BaseVitalsWidgetProvider
 import com.widgetshub.app.widgets.weather.WeatherWidgetUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Registers runtime listeners for live ringer, torch, power, light/dark, and Monet wallpaper
@@ -124,5 +127,9 @@ class WidgetsHubApp : Application() {
         WidgetSyncJobService.ensureRingerSyncScheduled(this)
         WidgetSyncJobService.syncTogglesSchedule(this)
         ClockWidgetProvider.syncMinuteTickSchedule(this)
+    }
+
+    companion object {
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }
 }

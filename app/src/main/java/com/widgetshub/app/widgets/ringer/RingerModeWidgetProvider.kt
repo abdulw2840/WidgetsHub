@@ -32,6 +32,11 @@ abstract class BaseRingerModeWidgetProvider(
         WidgetSyncJobService.ensureRingerSyncScheduled(context)
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetPrefs.clearWidgetIds(context, appWidgetIds)
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,

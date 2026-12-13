@@ -59,6 +59,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
+        WidgetPrefs.clearWidgetIds(context, appWidgetIds)
         syncMinuteTickSchedule(context)
     }
 
