@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.CustomWidgets" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.WidgetsHub" parent="Theme.Material3.DayNight.NoActionBar" />
 
-    <style name="Theme.CustomWidgets.Dialog" parent="Theme.Material3.DayNight.Dialog.Alert">
+    <style name="Theme.WidgetsHub.Dialog" parent="Theme.Material3.DayNight.Dialog.Alert">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimEnabled">true</item>
     </style>

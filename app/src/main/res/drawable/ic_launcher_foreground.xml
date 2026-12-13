@@ -4,18 +4,42 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Top-left tile: Primary Monet Lavender (Clock) -->
     <path
-        android:fillColor="#FF222429"
-        android:strokeColor="#33FFFFFF"
-        android:strokeWidth="1.5"
-        android:pathData="M34,38 L74,38 A16,16 0 0 1 90,54 A16,16 0 0 1 74,70 L34,70 A16,16 0 0 1 18,54 A16,16 0 0 1 34,38 Z" />
+        android:fillColor="#FFD0BCFF"
+        android:pathData="M33,25 L44,25 A8,8 0 0 1 52,33 L52,44 A8,8 0 0 1 44,52 L33,52 A8,8 0 0 1 25,44 L25,33 A8,8 0 0 1 33,25 Z" />
     <path
-        android:fillColor="#FFD71921"
-        android:pathData="M34,44 A10,10 0 1 0 34,64 A10,10 0 1 0 34,44 Z" />
+        android:pathData="M38.5,32 L38.5,39 L44,42"
+        android:strokeColor="#FF381E72"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2" />
+
+    <!-- Top-right circle tile: Secondary Sky Cyan (Weather / Gauge) -->
     <path
-        android:fillColor="#FF424652"
-        android:pathData="M54,44 A10,10 0 1 0 54,64 A10,10 0 1 0 54,44 Z" />
+        android:fillColor="#FFA6EEFF"
+        android:pathData="M69.5,25 A13.5,13.5 0 1 1 69.49,25 Z" />
     <path
-        android:fillColor="#FF2E9E5B"
-        android:pathData="M74,44 A10,10 0 1 0 74,64 A10,10 0 1 0 74,44 Z" />
+        android:fillColor="#FF004E5C"
+        android:pathData="M69.5,33.5 A5,5 0 1 1 69.49,33.5 Z" />
+
+    <!-- Bottom-left tile: Tertiary Coral Rose (Ringer Pill) -->
+    <path
+        android:fillColor="#FFFFB4AB"
+        android:pathData="M33,56 L44,56 A8,8 0 0 1 52,64 L52,75 A8,8 0 0 1 44,83 L33,83 A8,8 0 0 1 25,75 L25,64 A8,8 0 0 1 33,56 Z" />
+    <path
+        android:fillColor="#FF690005"
+        android:pathData="M30.5,69.5 A2.4,2.4 0 1 1 35.3,69.5 A2.4,2.4 0 1 1 30.5,69.5 Z M36.1,69.5 A2.4,2.4 0 1 1 40.9,69.5 A2.4,2.4 0 1 1 36.1,69.5 Z M41.7,69.5 A2.4,2.4 0 1 1 46.5,69.5 A2.4,2.4 0 1 1 41.7,69.5 Z" />
+
+    <!-- Bottom-right tile: Sage Mint (Quick Toggle Switch) -->
+    <path
+        android:fillColor="#FFC4EED0"
+        android:pathData="M64,56 L75,56 A8,8 0 0 1 83,64 L83,75 A8,8 0 0 1 75,83 L64,83 A8,8 0 0 1 56,75 L56,64 A8,8 0 0 1 64,56 Z" />
+    <path
+        android:fillColor="#FF0F5223"
+        android:pathData="M65.5,64.5 L73.5,64.5 A5,5 0 0 1 78.5,69.5 A5,5 0 0 1 73.5,74.5 L65.5,74.5 A5,5 0 0 1 60.5,69.5 A5,5 0 0 1 65.5,64.5 Z" />
+    <path
+        android:fillColor="#FFC4EED0"
+        android:pathData="M73.5,66.5 A3,3 0 1 1 73.49,66.5 Z" />
 </vector>

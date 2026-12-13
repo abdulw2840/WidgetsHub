@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:configure="com.customwidgets.app.widgets.toggles.QuickTogglesConfigActivity"
+    android:configure="com.widgetshub.app.widgets.toggles.QuickTogglesConfigActivity"
     android:description="@string/toggles_material_you_widget_description"
     android:initialLayout="@layout/quick_toggles_material_you_widget_preview"
     android:minHeight="44dp"

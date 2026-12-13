@@ -27,5 +27,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CustomWidgets"
+rootProject.name = "WidgetsHub"
 include(":app")

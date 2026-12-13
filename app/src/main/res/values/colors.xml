@@ -21,11 +21,4 @@
     <color name="widget_you_on_surface">#FF1A1C1E</color>
     <color name="widget_you_on_surface_variant">#FF43474E</color>
     <color name="widget_you_outline">#FFC4C6D0</color>
-    <color name="widget_you_surface_container">#FFEBEFF2</color>
-    <color name="widget_you_secondary_container">#FFD9E7CB</color>
-    <color name="widget_you_on_secondary_container">#FF131F0D</color>
-    <color name="widget_you_tertiary">#FF386666</color>
-    <color name="widget_you_on_tertiary">#FFFFFFFF</color>
-    <color name="widget_you_tertiary_container">#FFBBEBEC</color>
-    <color name="widget_you_on_tertiary_container">#FF002020</color>
 </resources>

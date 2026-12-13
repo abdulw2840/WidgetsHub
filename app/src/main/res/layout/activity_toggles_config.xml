@@ -39,24 +39,28 @@
                 android:id="@+id/rg_toggles_theme"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp">
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
 
                 <RadioButton
                     android:id="@+id/rb_toggles_auto"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="@string/ringer_theme_auto" />
+                    android:layout_weight="1"
+                    android:text="@string/theme_short_auto" />
 
                 <RadioButton
                     android:id="@+id/rb_toggles_light"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:text="@string/ringer_theme_light" />
 
                 <RadioButton
                     android:id="@+id/rb_toggles_dark"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:text="@string/ringer_theme_dark" />
 
             </RadioGroup>
@@ -98,7 +102,7 @@
                 android:id="@+id/btn_toggles_save"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="16dp"
                 android:text="@string/save_and_apply" />
 
         </LinearLayout>

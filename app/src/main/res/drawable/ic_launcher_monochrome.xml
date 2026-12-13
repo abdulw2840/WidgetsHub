@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 2x2 Material You Bento Widget Grid silhouette -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="
+            M33,25 L44,25 A8,8 0 0 1 52,33 L52,44 A8,8 0 0 1 44,52 L33,52 A8,8 0 0 1 25,44 L25,33 A8,8 0 0 1 33,25 Z
+            M69.5,25 A13.5,13.5 0 1 1 69.49,25 Z
+            M69.5,33.5 A5,5 0 1 0 69.51,33.5 Z
+            M33,56 L44,56 A8,8 0 0 1 52,64 L52,75 A8,8 0 0 1 44,83 L33,83 A8,8 0 0 1 25,75 L25,64 A8,8 0 0 1 33,56 Z
+            M64,56 L75,56 A8,8 0 0 1 83,64 L83,75 A8,8 0 0 1 75,83 L64,83 A8,8 0 0 1 56,75 L56,64 A8,8 0 0 1 64,56 Z" />
+</vector>

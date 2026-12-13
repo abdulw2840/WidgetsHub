@@ -1,4 +1,4 @@
-name: Build CustomWidgets APK
+name: Build WidgetsHub APK
 
 on:
   push:
@@ -39,7 +39,7 @@ jobs:
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: CustomWidgets-APKs
+          name: WidgetsHub-APKs
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/apk/debug/*.apk

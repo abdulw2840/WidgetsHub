@@ -29,13 +29,15 @@
 
     <!-- Deliberately no MAIN/LAUNCHER activity so the app does not appear in the app drawer. -->
     <application
-        android:name=".CustomWidgetsApp"
-        android:allowBackup="true"
+        android:name=".WidgetsHubApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.CustomWidgets">
+        android:theme="@style/Theme.WidgetsHub">
 
         <!-- 1. Ringer Mode (Color) -->
         <receiver
@@ -96,7 +98,7 @@
         <activity
             android:name=".widgets.ringer.RingerModeConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
+            android:theme="@style/Theme.WidgetsHub.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -213,7 +215,7 @@
         <activity
             android:name=".widgets.weather.WeatherConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
+            android:theme="@style/Theme.WidgetsHub.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -238,7 +240,7 @@
         <activity
             android:name=".widgets.clock.ClockConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
+            android:theme="@style/Theme.WidgetsHub.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -303,7 +305,7 @@
         <activity
             android:name=".widgets.boost.BoostConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
+            android:theme="@style/Theme.WidgetsHub.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -368,7 +370,7 @@
         <activity
             android:name=".widgets.vitals.VitalsConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
+            android:theme="@style/Theme.WidgetsHub.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -433,7 +435,7 @@
         <activity
             android:name=".widgets.toggles.QuickTogglesConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
+            android:theme="@style/Theme.WidgetsHub.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -498,7 +500,7 @@
         <activity
             android:name=".widgets.focus.FocusConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
+            android:theme="@style/Theme.WidgetsHub.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -523,54 +525,7 @@
         <activity
             android:name=".widgets.mclock.MClockConfigActivity"
             android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <!-- XOXO Tic-Tac-Toe (Material You) -->
-        <receiver
-            android:name=".widgets.tictactoe.TicTacToeWidgetProvider"
-            android:exported="true"
-            android:label="@string/ttt_config_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.customwidgets.app.ACTION_TTT_CELL" />
-                <action android:name="com.customwidgets.app.ACTION_TTT_RESET" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/tictactoe_appwidget_info" />
-        </receiver>
-
-        <activity
-            android:name=".widgets.tictactoe.TicTacToeConfigActivity"
-            android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <!-- Calculator (Material You) -->
-        <receiver
-            android:name=".widgets.calculator.CalculatorWidgetProvider"
-            android:exported="true"
-            android:label="@string/calc_config_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.customwidgets.app.ACTION_CALC_KEY" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/calculator_appwidget_info" />
-        </receiver>
-
-        <activity
-            android:name=".widgets.calculator.CalculatorConfigActivity"
-            android:exported="true"
-            android:theme="@style/Theme.CustomWidgets.Dialog">
+            android:theme="@style/Theme.WidgetsHub.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -579,7 +534,12 @@
         <activity
             android:name=".widgets.PermissionPromptActivity"
             android:exported="false"
-            android:theme="@style/Theme.CustomWidgets.Dialog" />
+            android:theme="@style/Theme.WidgetsHub.Dialog" />
+
+        <activity
+            android:name=".widgets.ShowcasePinActivity"
+            android:exported="false"
+            android:theme="@style/Theme.WidgetsHub.Dialog" />
 
         <service
             android:name=".sync.WidgetSyncJobService"

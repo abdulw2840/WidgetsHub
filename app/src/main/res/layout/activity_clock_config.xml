@@ -51,20 +51,13 @@
                     android:layout_marginTop="10dp"
                     android:text="@string/clock_config_show_date" />
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_clock_dark_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/clock_config_dark_text" />
-
                 <include layout="@layout/include_widget_appearance" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_save_clock"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
+                    android:layout_marginTop="16dp"
                     android:text="@string/save_and_apply" />
 
             </LinearLayout>

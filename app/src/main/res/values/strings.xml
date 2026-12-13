@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CustomWidgets</string>
+    <string name="app_name">WidgetsHub</string>
 
     <!-- Ringer Mode Switcher Widgets -->
     <string name="ringer_mode_widget_label">Ringer mode</string>
@@ -87,7 +87,7 @@
     <string name="weather_widget_refresh_failed">Unable to refresh weather</string>
 
     <string name="weather_config_title">Weather Settings</string>
-    <string name="weather_city_hint">City name (e.g. Bengaluru, Mumbai)</string>
+    <string name="weather_city_hint">City name (e.g. London, Tokyo)</string>
     <string name="weather_unit_label">Temperature unit</string>
     <string name="weather_unit_celsius">Celsius (°C)</string>
     <string name="weather_unit_fahrenheit">Fahrenheit (°F)</string>
@@ -101,12 +101,17 @@
     <!-- Digital Clock Widget -->
     <string name="clock_widget_label">Digital Clock</string>
     <string name="clock_widget_description">Adaptive digital clock &amp; date widget with JetBrains Mono &amp; designer fonts</string>
-    <string name="clock_config_title">Digital Clock</string>
+    <string name="clock_config_title">Digital Clock Settings</string>
     <string name="clock_config_font">Font style</string>
     <string name="clock_font_summary">%1$s  •  %2$s</string>
     <string name="clock_config_show_date">Show date</string>
-    <string name="clock_config_dark_text">Use dark text (for bright wallpapers)</string>
     <string name="mclk_config_title">Analog Clock (Material You)</string>
+    <string name="mclk_opt_square">Square card shape</string>
+    <string name="mclk_opt_ampm">Show AM / PM</string>
+    <string name="mclk_opt_day">Show day of week</string>
+    <string name="mclk_opt_date">Show date</string>
+    <string name="mclk_opt_zone">Show time zone</string>
+    <string name="mclk_opt_seconds">Animated second dot</string>
 
     <!-- System Info Telemetry Widgets -->
     <string name="vitals_widget_label">System Info</string>
@@ -197,36 +202,6 @@
     <string name="text_contrast_light">White</string>
     <string name="text_contrast_dark">Dark</string>
     <string name="surface_apply_all_widgets">Apply surface &amp; opacity to all widgets</string>
-
-    <!-- Tic-Tac-Toe (Material You) -->
-    <string name="ttt_widget_description">XOXO Tic-Tac-Toe (Material You) interactive game</string>
-    <string name="ttt_turn_x">X Turn</string>
-    <string name="ttt_turn_o">O Turn</string>
-    <string name="ttt_x_wins">X Wins!</string>
-    <string name="ttt_o_wins">O Wins!</string>
-    <string name="ttt_draw">Draw!</string>
-    <string name="ttt_reset_desc">New round</string>
-    <string name="ttt_cell_desc">Cell %1$d</string>
-    <string name="ttt_config_title">XOXO Tic-Tac-Toe</string>
-    <string name="ttt_config_subtitle">Pure Material You interactive board</string>
-    <string name="ttt_mode_label">GAME MODE</string>
-    <string name="ttt_mode_ai">vs Smart AI</string>
-    <string name="ttt_mode_2p">2-Player Pass &amp; Play</string>
-    <string name="ttt_difficulty_label">AI DIFFICULTY</string>
-    <string name="ttt_diff_balanced">Balanced</string>
-    <string name="ttt_diff_unbeatable">Unbeatable</string>
-    <string name="ttt_show_scoreboard">Show X / Draw / O scoreboard</string>
-    <string name="ttt_haptics">Haptic feedback</string>
-    <string name="ttt_reset_scores">Reset Scores</string>
-    <string name="ttt_scores_cleared">Scores reset</string>
-
-    <!-- Calculator (Material You) -->
-    <string name="calc_widget_description">Calculator (Material You)</string>
-    <string name="calc_config_title">Calculator</string>
-    <string name="calc_config_subtitle">Pure Material You expressive keypad</string>
-    <string name="calc_haptics">Haptic feedback on key press</string>
-    <string name="calc_clear_display">Clear Display</string>
-    <string name="calc_display_cleared">Display cleared</string>
 
     <!-- Common -->
     <string name="save_and_apply">Save</string>
