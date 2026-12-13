@@ -99,7 +99,10 @@ Every core widget provides a unified Material 3 settings dialog directly from yo
 ---
 
 ## Download & Install
-1. Download the latest signed **`WidgetsHub-v2.0.0-release.apk`** from [GitHub Releases](../../releases/latest).
+
+[![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=widgetshub)
+
+1. Get **WidgetsHub** via **Orion Store** above or download **`WidgetsHub-v2.0.0-release.apk`** directly from [GitHub Releases](../../releases/latest).
 2. Install on Android 8.0+ (API 26–35).
 3. Long-press your home screen → **Widgets** → **WidgetsHub**, and drag any widget onto your screen.
 
