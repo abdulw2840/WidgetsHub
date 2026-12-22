@@ -126,8 +126,9 @@ object QuickTogglesRenderer {
             w = w,
             h = h,
             d = d,
-            padH = 3f * d,
-            maxPillHDp = 58f,
+            padH = 4f * d,
+            padV = 4f * d,
+            maxPillHDp = 56f,
             maxWidthRatio = 3.22f,
             minWidthRatio = 2.55f,
             outRect = scratch.rectA,
@@ -197,12 +198,13 @@ object QuickTogglesRenderer {
             canvas.drawCircle(cx, cy, r, scratch.strokePaint)
 
             if (animatingThis) {
-                val alpha = ((1f - animProgress) * 195).roundToInt().coerceIn(0, 255)
+                val alpha = ((1f - animProgress) * 165).roundToInt().coerceIn(0, 255)
+                val maxSafeR = min(min(cy - 1.5f * d, h - cy - 1.5f * d), min(cx - 1.5f * d, w - cx - 1.5f * d))
                 WidgetCanvasUtils.drawDotHalo(
                     canvas = canvas,
                     cx = cx,
                     cy = cy,
-                    radius = r + animProgress * 3.8f * d,
+                    radius = (r + animProgress * 2.8f * d).coerceAtMost(maxSafeR),
                     accentColor = accent,
                     alpha = alpha,
                     density = d,
@@ -416,7 +418,7 @@ object QuickTogglesRenderer {
             scratch = scratch,
         )
 
-        val beamProgress = if (isOn) animEased.coerceIn(0f, 1.15f) else (1f - animRaw)
+        val beamProgress = (if (isOn) animEased else 1f - animEased).coerceIn(0f, 1f)
         if (beamProgress > 0.05f) {
             val stroke = scratch.strokePaint
             stroke.pathEffect = null
@@ -466,10 +468,11 @@ object QuickTogglesRenderer {
         d: Float,
         scratch: WidgetCanvasUtils.RenderScratch,
     ) {
+        val easedClamped = animEased.coerceIn(0f, 1f)
         val tiltDeg = if (isOn) {
-            -38f * animEased.coerceIn(0f, 1.15f)
+            -38f * easedClamped
         } else {
-            -38f * (1f - animRaw)
+            -38f * (1f - easedClamped)
         }
 
         // Draw rounded smartphone bezel (rotated smoothly)
@@ -490,15 +493,15 @@ object QuickTogglesRenderer {
         }
         canvas.drawRoundRect(bezel, corner, corner, stroke)
 
-        if (!isOn && animRaw > 0.25f) {
+        if (!isOn && animEased > 0.15f) {
             // Crisp closed padlock badge centered inside the upright phone bezel
-            val lockScale = ((animRaw - 0.25f) / 0.75f).coerceIn(0f, 1f)
+            val lockScale = ((animEased - 0.15f) / 0.85f).coerceIn(0f, 1f)
             WidgetCanvasUtils.drawVectorIcon(
                 canvas = canvas,
                 srcPath = WidgetCanvasUtils.PATH_LOCK_CLOSED,
                 cx = cx,
                 cy = cy,
-                sizePx = sizePx * 0.34f * (0.75f + 0.25f * lockScale),
+                sizePx = sizePx * 0.34f * (0.65f + 0.35f * lockScale),
                 color = color,
                 scratch = scratch,
             )
@@ -516,7 +519,7 @@ object QuickTogglesRenderer {
         canvas.restore()
 
         // Twin clockwise curved rotation arrows wrapping outside the tilted bezel
-        val sweepProg = if (isOn) animEased.coerceIn(0.15f, 1.0f) else (1f - animRaw)
+        val sweepProg = (if (isOn) easedClamped else 1f - easedClamped).coerceIn(0f, 1f)
         if (sweepProg > 0.05f) {
             val arcR = sizePx * 0.48f
             val sweep = 62f * sweepProg

@@ -12,7 +12,11 @@ import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.widgets.WidgetRenderExecutor
 import com.widgetshub.app.widgets.boost.BaseBoostWidgetProvider
 import com.widgetshub.app.widgets.ringer.BaseRingerModeWidgetProvider
+import com.widgetshub.app.widgets.ringer.RingerModeController
 import com.widgetshub.app.widgets.toggles.BaseQuickTogglesWidgetProvider
+import com.widgetshub.app.widgets.toggles.QuickTogglesController
+import com.widgetshub.app.widgets.vitals.BaseVitalsWidgetProvider
+import com.widgetshub.app.widgets.vitals.VitalsController
 import com.widgetshub.app.widgets.weather.WeatherWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +30,7 @@ import kotlinx.coroutines.launch
  * - [JOB_WEATHER_PERIODIC]: periodic Open-Meteo weather refresh.
  * - [JOB_BOOST_CALM_RESET]: one-shot calm state transition so "Freed XXX MB" cleanly reverts.
  * - [JOB_TOGGLES_URI]: wakes on accelerometer_rotation / screen_off_timeout changes.
+ * - [JOB_VITALS_PERIODIC]: persisted 15-minute fallback refresh for System Info widgets.
  */
 class WidgetSyncJobService : JobService() {
 
@@ -34,23 +39,34 @@ class WidgetSyncJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         return when (params.jobId) {
             JOB_RINGER_URI -> {
-                ensureRingerSyncScheduled(applicationContext)
                 serviceScope.launch {
-                    WidgetRenderExecutor.runRender {
-                        BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+                    try {
+                        if (!RingerModeController.isAnimating()) {
+                            WidgetRenderExecutor.runRender {
+                                BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+                            }
+                        }
+                    } finally {
+                        // Finish before re-arming the same jobId so JobScheduler never cancels this run.
+                        jobFinished(params, false)
+                        ensureRingerSyncScheduled(applicationContext)
                     }
-                    jobFinished(params, false)
                 }
                 true
             }
 
             JOB_TOGGLES_URI -> {
-                syncTogglesSchedule(applicationContext)
                 serviceScope.launch {
-                    WidgetRenderExecutor.runRender {
-                        BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
+                    try {
+                        if (!QuickTogglesController.isAnimating()) {
+                            WidgetRenderExecutor.runRender {
+                                BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
+                            }
+                        }
+                    } finally {
+                        jobFinished(params, false)
+                        syncTogglesSchedule(applicationContext)
                     }
-                    jobFinished(params, false)
                 }
                 true
             }
@@ -58,18 +74,35 @@ class WidgetSyncJobService : JobService() {
             JOB_BOOST_CALM_RESET -> {
                 WidgetPrefs.clearBoostCelebration(applicationContext)
                 serviceScope.launch {
-                    WidgetRenderExecutor.runRender {
-                        BaseBoostWidgetProvider.updateAllActive(applicationContext, isCleaning = false)
+                    try {
+                        WidgetRenderExecutor.runRender {
+                            BaseBoostWidgetProvider.updateAllActive(applicationContext, isCleaning = false)
+                        }
+                    } finally {
+                        jobFinished(params, false)
                     }
-                    jobFinished(params, false)
                 }
                 true
             }
 
             JOB_WEATHER_PERIODIC -> {
                 serviceScope.launch {
-                    WeatherWidgetUpdater.refreshAll(applicationContext, forceFetch = true)
-                    jobFinished(params, false)
+                    try {
+                        WeatherWidgetUpdater.refreshAll(applicationContext, forceFetch = true)
+                    } finally {
+                        jobFinished(params, false)
+                    }
+                }
+                true
+            }
+
+            JOB_VITALS_PERIODIC -> {
+                serviceScope.launch {
+                    try {
+                        VitalsController.updateIfChanged(applicationContext, minIntervalMs = 0L)
+                    } finally {
+                        jobFinished(params, false)
+                    }
                 }
                 true
             }
@@ -78,7 +111,11 @@ class WidgetSyncJobService : JobService() {
         }
     }
 
-    override fun onStopJob(params: JobParameters): Boolean = true
+    override fun onStopJob(params: JobParameters): Boolean = when (params.jobId) {
+        // TriggerContentUri jobs are re-armed explicitly after jobFinished; returning true triggers backoff.
+        JOB_RINGER_URI, JOB_TOGGLES_URI -> false
+        else -> true
+    }
 
     override fun onDestroy() {
         serviceScope.cancel()
@@ -90,6 +127,14 @@ class WidgetSyncJobService : JobService() {
         private const val JOB_WEATHER_PERIODIC = 1002
         private const val JOB_BOOST_CALM_RESET = 1003
         private const val JOB_TOGGLES_URI = 1004
+        private const val JOB_VITALS_PERIODIC = 1005
+
+        fun ensureAllScheduled(context: Context) {
+            ensureRingerSyncScheduled(context)
+            syncTogglesSchedule(context)
+            syncWeatherSchedule(context)
+            syncVitalsSchedule(context)
+        }
 
         fun ensureRingerSyncScheduled(context: Context) {
             val app = context.applicationContext
@@ -188,6 +233,25 @@ class WidgetSyncJobService : JobService() {
             )
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPeriodic(intervalMs)
+                .setPersisted(true)
+                .build()
+            scheduler.schedule(job)
+        }
+
+        fun syncVitalsSchedule(context: Context) {
+            val app = context.applicationContext
+            val scheduler = app.getSystemService(JobScheduler::class.java) ?: return
+            if (!BaseVitalsWidgetProvider.hasAnyActiveWidgets(app)) {
+                scheduler.cancel(JOB_VITALS_PERIODIC)
+                return
+            }
+            if (scheduler.getPendingJob(JOB_VITALS_PERIODIC) != null) return
+
+            val job = JobInfo.Builder(
+                JOB_VITALS_PERIODIC,
+                ComponentName(app, WidgetSyncJobService::class.java),
+            )
+                .setPeriodic(15 * 60_000L)
                 .setPersisted(true)
                 .build()
             scheduler.schedule(job)

@@ -115,13 +115,25 @@ object WidgetCanvasUtils {
 
     fun scratch(): RenderScratch = threadScratch.get()!!.apply {
         fillPaint.shader = null
+        fillPaint.colorFilter = null
+        fillPaint.alpha = 255
         strokePaint.shader = null
         strokePaint.pathEffect = null
+        strokePaint.colorFilter = null
+        strokePaint.alpha = 255
+        strokePaint.strokeCap = Paint.Cap.ROUND
+        strokePaint.strokeJoin = Paint.Join.ROUND
         textPaint.clearShadowLayer()
         textPaint.shader = null
+        textPaint.colorFilter = null
+        textPaint.alpha = 255
+        textPaint.typeface = SANS_REGULAR
+        textPaint.textAlign = Paint.Align.LEFT
         textPaint.fontVariationSettings = null
         textPaint.fontFeatureSettings = null
         textPaint.letterSpacing = 0f
+        path.fillType = Path.FillType.WINDING
+        workPath.fillType = Path.FillType.WINDING
     }
 
     /** Samples system wallpaper luminance & primary hue without storage permission (API 27+). */
@@ -347,16 +359,17 @@ object WidgetCanvasUtils {
         w: Float,
         h: Float,
         d: Float,
-        padH: Float = 3f * d,
-        maxPillHDp: Float = 58f,
+        padH: Float = 4f * d,
+        padV: Float = 4f * d,
+        maxPillHDp: Float = 56f,
         maxWidthRatio: Float = 3.22f,
         minWidthRatio: Float = 2.55f,
         outRect: RectF = RectF(),
     ): RectF {
-        val maxPillH = min(h - 4f * d, maxPillHDp * d)
+        val maxPillH = min(h - padV * 2f, maxPillHDp * d).coerceAtLeast(24f * d)
         val maxPillW = (w - padH * 2f).coerceAtLeast(32f * d)
-        val pillH = min(maxPillH, maxPillW / 2.65f).coerceAtLeast(28f * d)
-        val pillW = min(maxPillW, pillH * maxWidthRatio).coerceAtLeast(pillH * minWidthRatio)
+        val pillH = min(maxPillH, maxPillW / 2.65f).coerceAtLeast(24f * d)
+        val pillW = min(maxPillW, pillH * maxWidthRatio).coerceAtLeast(min(maxPillW, pillH * minWidthRatio))
         val left = (w - pillW) / 2f
         val top = (h - pillH) / 2f
         outRect.set(left, top, left + pillW, top + pillH)

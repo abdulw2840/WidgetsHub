@@ -15,7 +15,7 @@ import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
 
-/** Base AppWidgetProvider for Focus Timer (Color, Monochrome, Material You). */
+/** Base AppWidgetProvider for Focus Timer (Color, Monochrome, Material You, Liquid Glass). */
 abstract class BaseFocusTimerWidgetProvider(
     private val themeStyle: WidgetThemeStyle,
 ) : AppWidgetProvider() {
@@ -35,7 +35,7 @@ abstract class BaseFocusTimerWidgetProvider(
             val options = appWidgetManager.getAppWidgetOptions(id)
             appWidgetManager.updateAppWidget(
                 id,
-                buildRemoteViews(context, id, themeStyle, options, state),
+                buildResponsiveViews(context, id, themeStyle, options, state),
             )
         }
     }
@@ -50,7 +50,7 @@ abstract class BaseFocusTimerWidgetProvider(
         val state = FocusTimerController.readState(context)
         appWidgetManager.updateAppWidget(
             appWidgetId,
-            buildRemoteViews(context, appWidgetId, themeStyle, newOptions, state),
+            buildResponsiveViews(context, appWidgetId, themeStyle, newOptions, state),
         )
     }
 
@@ -58,6 +58,7 @@ abstract class BaseFocusTimerWidgetProvider(
         const val ACTION_FOCUS_TOGGLE = "com.widgetshub.app.action.FOCUS_TOGGLE"
         const val ACTION_FOCUS_RESET = "com.widgetshub.app.action.FOCUS_RESET"
         const val ACTION_FOCUS_COMPLETE = "com.widgetshub.app.action.FOCUS_COMPLETE"
+        const val EXTRA_WIDGET_ID = "extra_widget_id"
 
         private val ALL_PROVIDERS = listOf(
             FocusTimerWidgetProvider::class.java to WidgetThemeStyle.COLOR,
@@ -71,6 +72,7 @@ abstract class BaseFocusTimerWidgetProvider(
             haloProgress: Float = 1f,
             pressScale: Float = 1f,
             maxDimPx: Int = 960,
+            onlyWidgetId: Int? = null,
         ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
@@ -78,10 +80,11 @@ abstract class BaseFocusTimerWidgetProvider(
             ALL_PROVIDERS.forEach { (cls, style) ->
                 val ids = manager.getAppWidgetIds(ComponentName(app, cls))
                 ids.forEach { id ->
+                    if (onlyWidgetId != null && id != onlyWidgetId) return@forEach
                     val options = manager.getAppWidgetOptions(id)
                     manager.updateAppWidget(
                         id,
-                        buildRemoteViews(
+                        buildResponsiveViews(
                             context = app,
                             widgetId = id,
                             themeStyle = style,
@@ -96,7 +99,7 @@ abstract class BaseFocusTimerWidgetProvider(
             }
         }
 
-        private fun buildRemoteViews(
+        private fun buildResponsiveViews(
             context: Context,
             widgetId: Int,
             themeStyle: WidgetThemeStyle,
@@ -105,13 +108,11 @@ abstract class BaseFocusTimerWidgetProvider(
             haloProgress: Float = 1f,
             pressScale: Float = 1f,
             maxDimPx: Int = 960,
-        ): RemoteViews {
-            val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(
-                context = context,
-                options = options,
-                defaultWidthDp = 156f,
-                defaultHeightDp = 58f,
-            )
+        ): RemoteViews = WidgetSizeUtils.buildResponsiveRemoteViews(
+            options = options,
+            defaultWidthDp = 156f,
+            defaultHeightDp = 58f,
+        ) { boxW, boxH ->
             val rendered = FocusTimerRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
@@ -130,7 +131,7 @@ abstract class BaseFocusTimerWidgetProvider(
                 R.layout.focus_timer_pill_widget
             }
 
-            return RemoteViews(context.packageName, layoutRes).apply {
+            RemoteViews(context.packageName, layoutRes).apply {
                 setImageViewBitmap(R.id.focus_canvas_image, rendered.bitmap)
                 setViewPadding(
                     R.id.focus_chrono_container,
@@ -156,21 +157,27 @@ abstract class BaseFocusTimerWidgetProvider(
 
                 setOnClickPendingIntent(
                     R.id.btn_focus_toggle,
-                    clickPi(context, ACTION_FOCUS_TOGGLE, widgetId * 10 + 7),
+                    clickPi(context, ACTION_FOCUS_TOGGLE, widgetId, widgetId * 10 + 7),
                 )
                 setOnClickPendingIntent(
                     R.id.btn_focus_reset,
-                    clickPi(context, ACTION_FOCUS_RESET, widgetId * 10 + 8),
+                    clickPi(context, ACTION_FOCUS_RESET, widgetId, widgetId * 10 + 8),
                 )
             }
         }
 
-        private fun clickPi(context: Context, action: String, reqCode: Int): PendingIntent {
+        private fun clickPi(
+            context: Context,
+            action: String,
+            widgetId: Int,
+            reqCode: Int,
+        ): PendingIntent {
             return PendingIntent.getBroadcast(
                 context,
                 reqCode,
                 Intent(context, FocusTimerActionReceiver::class.java).apply {
                     this.action = action
+                    putExtra(EXTRA_WIDGET_ID, widgetId)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )

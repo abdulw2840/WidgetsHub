@@ -17,7 +17,7 @@ import com.widgetshub.app.widgets.PermissionPromptActivity
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
 
-/** Base AppWidgetProvider for Color, Monochrome, and Material You Nothing Ringer Mode pills. */
+/** Base AppWidgetProvider for Color, Monochrome, Material You, and Liquid Glass Ringer pills. */
 abstract class BaseRingerModeWidgetProvider(
     private val themeStyle: WidgetThemeStyle,
 ) : AppWidgetProvider() {
@@ -48,7 +48,7 @@ abstract class BaseRingerModeWidgetProvider(
             val options = appWidgetManager.getAppWidgetOptions(id)
             appWidgetManager.updateAppWidget(
                 id,
-                buildRemoteViews(context, id, themeStyle, options, index),
+                buildResponsiveViews(context, id, themeStyle, options, index),
             )
         }
     }
@@ -63,7 +63,7 @@ abstract class BaseRingerModeWidgetProvider(
         val index = RingerModeController.getCurrentIndex(context)
         appWidgetManager.updateAppWidget(
             appWidgetId,
-            buildRemoteViews(context, appWidgetId, themeStyle, newOptions, index),
+            buildResponsiveViews(context, appWidgetId, themeStyle, newOptions, index),
         )
     }
 
@@ -71,6 +71,7 @@ abstract class BaseRingerModeWidgetProvider(
         const val ACTION_SET_SILENT = "com.widgetshub.app.action.RINGER_SILENT"
         const val ACTION_SET_VIBRATE = "com.widgetshub.app.action.RINGER_VIBRATE"
         const val ACTION_SET_SOUND = "com.widgetshub.app.action.RINGER_SOUND"
+        const val EXTRA_WIDGET_ID = "extra_widget_id"
 
         private val ALL_PROVIDERS = listOf(
             RingerModeWidgetProvider::class.java to WidgetThemeStyle.COLOR,
@@ -93,7 +94,8 @@ abstract class BaseRingerModeWidgetProvider(
             thumbPos: Float? = null,
             thumbScale: Float = 1f,
             iconAnimProgress: Float = 1f,
-            maxDimPx: Int = 1100,
+            maxDimPx: Int = 960,
+            onlyWidgetId: Int? = null,
         ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
@@ -102,10 +104,11 @@ abstract class BaseRingerModeWidgetProvider(
             ALL_PROVIDERS.forEach { (cls, style) ->
                 val ids = manager.getAppWidgetIds(ComponentName(app, cls))
                 ids.forEach { id ->
+                    if (onlyWidgetId != null && id != onlyWidgetId) return@forEach
                     val options = manager.getAppWidgetOptions(id)
                     manager.updateAppWidget(
                         id,
-                        buildRemoteViews(
+                        buildResponsiveViews(
                             context = app,
                             widgetId = id,
                             themeStyle = style,
@@ -121,7 +124,7 @@ abstract class BaseRingerModeWidgetProvider(
             }
         }
 
-        private fun buildRemoteViews(
+        private fun buildResponsiveViews(
             context: Context,
             widgetId: Int,
             themeStyle: WidgetThemeStyle,
@@ -130,14 +133,38 @@ abstract class BaseRingerModeWidgetProvider(
             thumbPos: Float = activeIndex.toFloat(),
             thumbScale: Float = 1f,
             iconAnimProgress: Float = 1f,
-            maxDimPx: Int = 1100,
-        ): RemoteViews {
-            val (boxWidthDp, boxHeightDp) = WidgetSizeUtils.resolveBoxDp(
+            maxDimPx: Int = 960,
+        ): RemoteViews = WidgetSizeUtils.buildResponsiveRemoteViews(
+            options = options,
+            defaultWidthDp = 156f,
+            defaultHeightDp = 58f,
+        ) { boxW, boxH ->
+            buildSingleRemoteViews(
                 context = context,
-                options = options,
-                defaultWidthDp = 156f,
-                defaultHeightDp = 58f,
+                widgetId = widgetId,
+                themeStyle = themeStyle,
+                boxWidthDp = boxW,
+                boxHeightDp = boxH,
+                activeIndex = activeIndex,
+                thumbPos = thumbPos,
+                thumbScale = thumbScale,
+                iconAnimProgress = iconAnimProgress,
+                maxDimPx = maxDimPx,
             )
+        }
+
+        private fun buildSingleRemoteViews(
+            context: Context,
+            widgetId: Int,
+            themeStyle: WidgetThemeStyle,
+            boxWidthDp: Float,
+            boxHeightDp: Float,
+            activeIndex: Int,
+            thumbPos: Float,
+            thumbScale: Float,
+            iconAnimProgress: Float,
+            maxDimPx: Int,
+        ): RemoteViews {
             val rendered = RingerModePillRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
@@ -177,17 +204,17 @@ abstract class BaseRingerModeWidgetProvider(
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
             } else {
-                clickIntent(context, ACTION_SET_SILENT, widgetId * 10 + 1)
+                clickIntent(context, ACTION_SET_SILENT, widgetId, widgetId * 10 + 1)
             }
 
             views.setOnClickPendingIntent(R.id.btn_ringer_silent, silentPi)
             views.setOnClickPendingIntent(
                 R.id.btn_ringer_vibrate,
-                clickIntent(context, ACTION_SET_VIBRATE, widgetId * 10 + 2),
+                clickIntent(context, ACTION_SET_VIBRATE, widgetId, widgetId * 10 + 2),
             )
             views.setOnClickPendingIntent(
                 R.id.btn_ringer_sound,
-                clickIntent(context, ACTION_SET_SOUND, widgetId * 10 + 3),
+                clickIntent(context, ACTION_SET_SOUND, widgetId, widgetId * 10 + 3),
             )
             return views
         }
@@ -195,10 +222,12 @@ abstract class BaseRingerModeWidgetProvider(
         private fun clickIntent(
             context: Context,
             action: String,
+            widgetId: Int,
             requestCode: Int,
         ): PendingIntent {
             val intent = Intent(context, RingerModeActionReceiver::class.java).apply {
                 this.action = action
+                putExtra(EXTRA_WIDGET_ID, widgetId)
             }
             return PendingIntent.getBroadcast(
                 context,

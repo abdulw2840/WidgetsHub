@@ -1,11 +1,15 @@
 package com.widgetshub.app
 
 import com.widgetshub.app.prefs.WidgetPrefs
+import com.widgetshub.app.widgets.WidgetAnimators
+import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.boost.BoostController
 import com.widgetshub.app.widgets.focus.FocusTimerController
 import com.widgetshub.app.widgets.vitals.VitalsController
 import com.widgetshub.app.widgets.weather.WeatherFormatter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,5 +55,67 @@ class WidgetHelpersTest {
         assertEquals(sample, decoded)
         assertEquals("Today", WeatherFormatter.formatDayLabel("2026-12-07", 0))
         assertTrue(WeatherFormatter.formatDayLabel("2026-12-08", 1).isNotBlank())
+    }
+
+    @Test
+    fun focusElapsedGuardRejectsPostRebootValues() {
+        val total = 25L * 60_000L
+        assertTrue(FocusTimerController.isRemainingElapsedValid(total, total))
+        assertTrue(FocusTimerController.isRemainingElapsedValid(1_000L, total))
+        assertFalse(FocusTimerController.isRemainingElapsedValid(0L, total))
+        assertFalse(FocusTimerController.isRemainingElapsedValid(-500L, total))
+        assertFalse(FocusTimerController.isRemainingElapsedValid(total + 60_000L, total))
+    }
+
+    @Test
+    fun tactilePressScaleStartsAndLandsAtOneWithoutClipping() {
+        assertEquals(1f, WidgetAnimators.tactilePressScale(0L, 200L, 0.028f), 0.0001f)
+        val mid = WidgetAnimators.tactilePressScale(100L, 200L, 0.028f)
+        assertEquals(0.972f, mid, 0.0005f)
+        assertEquals(1f, WidgetAnimators.tactilePressScale(200L, 200L, 0.028f), 0.0001f)
+        assertEquals(1f, WidgetAnimators.tactilePressScale(350L, 200L, 0.028f), 0.0001f)
+    }
+
+    @Test
+    fun vitalsDisplaySignatureDetectsVisibleChangesOnly() {
+        val base = VitalsController.VitalsSnapshot(
+            batteryPct = 80,
+            isCharging = false,
+            batteryTempC = 32.1f,
+            batteryWatts = 5.2f,
+            currentMa = -450,
+            thermalLabel = "Cool",
+            socTempC = 36.4f,
+            cpuMaxMhz = 1800,
+            ramUsedPct = 55,
+            ramFreeBytes = 4L * 1024 * 1024 * 1024,
+            storageUsedPct = 42,
+            storageFreeBytes = 64L * 1024 * 1024 * 1024,
+            hasRootTelemetry = true,
+        )
+        assertEquals(
+            VitalsController.signatureOf(base),
+            VitalsController.signatureOf(base.copy(batteryWatts = 5.4f, cpuMaxMhz = 1820)),
+        )
+        assertNotEquals(
+            VitalsController.signatureOf(base),
+            VitalsController.signatureOf(base.copy(batteryPct = 79)),
+        )
+        assertNotEquals(
+            VitalsController.signatureOf(base),
+            VitalsController.signatureOf(base.copy(ramUsedPct = 56)),
+        )
+    }
+
+    @Test
+    fun orientationBoxDefaultsWhenOptionsMissing() {
+        assertEquals(
+            156f to 58f,
+            WidgetSizeUtils.resolveOrientationBoxDp(null, isLandscape = false, 156f, 58f),
+        )
+        assertEquals(
+            156f to 58f,
+            WidgetSizeUtils.resolveOrientationBoxDp(null, isLandscape = true, 156f, 58f),
+        )
     }
 }

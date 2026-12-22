@@ -12,11 +12,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.os.Build
 import android.os.Bundle
 import android.provider.AlarmClock
 import android.text.format.DateFormat
-import android.util.SizeF
 import android.widget.RemoteViews
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
@@ -146,22 +144,13 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-            @Suppress("DEPRECATION")
-            val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                options?.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-            } else {
-                null
+            return WidgetSizeUtils.buildResponsiveRemoteViews(
+                options = options,
+                defaultWidthDp = 220f,
+                defaultHeightDp = 110f,
+            ) { boxW, boxH ->
+                renderForBox(context, widgetId, boxW, boxH, pendingIntent)
             }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !sizes.isNullOrEmpty()) {
-                val map = sizes.associateWith { sz ->
-                    renderForBox(context, widgetId, sz.width, sz.height, pendingIntent)
-                }
-                return RemoteViews(map)
-            }
-
-            val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(context, options, 220f, 110f)
-            return renderForBox(context, widgetId, boxW, boxH, pendingIntent)
         }
 
         private fun renderForBox(

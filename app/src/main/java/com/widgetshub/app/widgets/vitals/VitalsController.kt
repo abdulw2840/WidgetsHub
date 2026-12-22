@@ -8,7 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
-import android.view.animation.OvershootInterpolator
+import android.os.SystemClock
 import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.root.RootRingerManager
 import com.widgetshub.app.root.RootRingerService
@@ -19,17 +19,24 @@ import com.widgetshub.app.widgets.boost.BoostController
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Reads live Battery, Thermal, RAM, Storage, and optional Root SoC/CPU frequency telemetry
- * without background polling drain, and drives smooth radar/dot-wave animations on tap.
+ * Reads live Battery, Thermal, RAM, Storage, and optional Root SoC/CPU frequency telemetry.
+ * Supports unchanged-snapshot coalescing for screen-on live updates without redundant IPC,
+ * and smooth M3 tactile pulse animations on tap.
  */
 object VitalsController {
 
@@ -49,9 +56,41 @@ object VitalsController {
         val hasRootTelemetry: Boolean,
     )
 
+    internal data class DisplaySignature(
+        val batteryPct: Int,
+        val isCharging: Boolean,
+        val battTempTenths: Int,
+        val wattsWhole: Int,
+        val currentMaRounded: Int,
+        val thermalLabel: String,
+        val socTempTenths: Int,
+        val cpuGhzTenths: Int,
+        val ramUsedPct: Int,
+        val storageFreeTenthsGb: Int,
+        val storageUsedPct: Int,
+    )
+
+    internal fun signatureOf(snap: VitalsSnapshot): DisplaySignature = DisplaySignature(
+        batteryPct = snap.batteryPct,
+        isCharging = snap.isCharging,
+        battTempTenths = (snap.batteryTempC * 10f).roundToInt(),
+        wattsWhole = snap.batteryWatts?.roundToInt() ?: -1,
+        currentMaRounded = snap.currentMa ?: Int.MIN_VALUE,
+        thermalLabel = snap.thermalLabel,
+        socTempTenths = snap.socTempC?.let { (it * 10f).roundToInt() } ?: -1,
+        cpuGhzTenths = (snap.cpuMaxMhz / 100f).roundToInt(),
+        ramUsedPct = snap.ramUsedPct,
+        storageFreeTenthsGb = ((snap.storageFreeBytes / (1024f * 1024f * 1024f)) * 10f).roundToInt(),
+        storageUsedPct = snap.storageUsedPct,
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val refreshing = AtomicBoolean(false)
-    private val sweepOvershoot = OvershootInterpolator(1.06f)
+    private val lastRenderElapsedMs = AtomicLong(0L)
+    private val lastRootReadElapsedMs = AtomicLong(0L)
+
+    @Volatile
+    private var lastSignature: DisplaySignature? = null
 
     fun readLocalSnapshot(context: Context): VitalsSnapshot {
         val batteryIntent = context.registerReceiver(
@@ -77,8 +116,7 @@ object VitalsController {
         val rawCurrentUa = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: Int.MIN_VALUE
         val currentMa = if (rawCurrentUa != Int.MIN_VALUE && rawCurrentUa != 0) {
             // Android vendors report uA; handle rare mA outliers sensibly
-            val normalizedMa = if (kotlin.math.abs(rawCurrentUa) > 15_000) rawCurrentUa / 1000 else rawCurrentUa
-            normalizedMa
+            if (kotlin.math.abs(rawCurrentUa) > 15_000) rawCurrentUa / 1000 else rawCurrentUa
         } else {
             null
         }
@@ -124,6 +162,56 @@ object VitalsController {
         )
     }
 
+    /**
+     * Updates System Info widgets only if displayed values changed since the last render.
+     * Optionally reads UID-0 SoC/CPU telemetry ONLY when RootService is already connected
+     * (never spawns `su` implicitly in the background).
+     */
+    suspend fun updateIfChanged(
+        context: Context,
+        minIntervalMs: Long = 5_000L,
+        allowLiveRootIfBound: Boolean = false,
+    ) {
+        val app = context.applicationContext
+        if (refreshing.get()) return
+        if (!BaseVitalsWidgetProvider.hasAnyActiveWidgets(app)) return
+
+        val nowMs = SystemClock.elapsedRealtime()
+        if (minIntervalMs > 0L && nowMs - lastRenderElapsedMs.get() < minIntervalMs) {
+            return
+        }
+
+        if (allowLiveRootIfBound &&
+            RootRingerManager.get(app).hasLiveService() &&
+            nowMs - lastRootReadElapsedMs.get() >= ROOT_LIVE_READ_INTERVAL_MS
+        ) {
+            lastRootReadElapsedMs.set(nowMs)
+            withTimeoutOrNull(1_500L) {
+                RootRingerManager.get(app).readHardwareVitals()
+            }?.let { bundle ->
+                val cpuMhz = bundle.getInt(RootRingerService.KEY_CPU_MAX_MHZ, 0)
+                val socTemp = bundle.getFloat(RootRingerService.KEY_SOC_TEMP_C, Float.NaN)
+                if (cpuMhz > 0 || !socTemp.isNaN()) {
+                    WidgetPrefs.saveCachedVitalsCpu(app, cpuMhz, socTemp)
+                }
+            }
+        }
+
+        val sig = withContext(Dispatchers.IO) { signatureOf(readLocalSnapshot(app)) }
+        if (sig == lastSignature) return
+
+        lastSignature = sig
+        lastRenderElapsedMs.set(nowMs)
+        WidgetRenderExecutor.runRender {
+            BaseVitalsWidgetProvider.updateAllActive(app)
+        }
+    }
+
+    fun markRendered(snapshot: VitalsSnapshot) {
+        lastSignature = signatureOf(snapshot)
+        lastRenderElapsedMs.set(SystemClock.elapsedRealtime())
+    }
+
     fun formatTemp(tempC: Float, fahrenheit: Boolean): String {
         return if (fahrenheit) {
             val f = tempC * 9f / 5f + 32f
@@ -133,7 +221,11 @@ object VitalsController {
         }
     }
 
-    fun refreshWithAnimation(context: Context, onFinished: (() -> Unit)? = null) {
+    fun refreshWithAnimation(
+        context: Context,
+        targetWidgetId: Int? = null,
+        onFinished: (() -> Unit)? = null,
+    ) {
         val app = context.applicationContext
         if (!refreshing.compareAndSet(false, true)) {
             onFinished?.invoke()
@@ -146,23 +238,30 @@ object VitalsController {
                 val rootKnown = WidgetPrefs.wasRootKnownGranted(app) ||
                     RootRingerManager.get(app).getCachedRootState() == true
                 val hwDeferred = if (rootKnown) {
-                    async(Dispatchers.IO) { RootRingerManager.get(app).readHardwareVitals() }
+                    async(Dispatchers.IO) {
+                        withTimeoutOrNull(2_000L) {
+                            RootRingerManager.get(app).readHardwareVitals()
+                        }
+                    }
                 } else {
                     null
                 }
 
-                // Smooth cascade from 0.18 -> 1.0 across rings, storage bar & dot LEDs
+                // Single smooth 320ms tactile pulse + gentle bar breath (0.80 -> 1.0, never wipes to 18%).
                 WidgetAnimators.animateTimeline(
-                    durationMs = 260L,
-                    frameIntervalMs = 34L,
-                ) { rawT, _ ->
-                    val wave = 0.18f + rawT * 0.42f
+                    durationMs = 320L,
+                    frameIntervalMs = 44L,
+                    interpolator = WidgetAnimators.EMPHASIZED_DECEL,
+                ) { rawT, easedT ->
+                    val wave = 0.80f + easedT * 0.20f
+                    val press = 1f - sin(rawT * PI).toFloat() * 0.026f
                     WidgetRenderExecutor.runRender {
                         BaseVitalsWidgetProvider.updateAllActive(
                             context = app,
                             waveProgress = wave,
-                            pressScale = if (rawT < 0.25f) 0.965f else 1f,
-                            maxDimPx = 680,
+                            haloProgress = rawT,
+                            pressScale = press,
+                            onlyWidgetId = if (rawT < 1f) targetWidgetId else null,
                         )
                     }
                 }
@@ -172,34 +271,21 @@ object VitalsController {
                     val socTemp = bundle.getFloat(RootRingerService.KEY_SOC_TEMP_C, Float.NaN)
                     if (cpuMhz > 0 || !socTemp.isNaN()) {
                         WidgetPrefs.saveCachedVitalsCpu(app, cpuMhz, socTemp)
+                        lastRootReadElapsedMs.set(SystemClock.elapsedRealtime())
                     }
                 }
 
                 WidgetHaptics.complete(app)
-
-                // Spring settle landing on fresh snapshot (~280ms)
-                WidgetAnimators.animateTimeline(
-                    durationMs = 280L,
-                    frameIntervalMs = 34L,
-                    interpolator = sweepOvershoot,
-                ) { rawT, easedT ->
-                    val wave = 0.60f + easedT.coerceIn(0f, 1.08f) * 0.40f
-                    WidgetRenderExecutor.runRender {
-                        BaseVitalsWidgetProvider.updateAllActive(
-                            context = app,
-                            waveProgress = wave,
-                            haloProgress = rawT,
-                            pressScale = 1f,
-                            maxDimPx = if (rawT < 1f) 680 else 960,
-                        )
-                    }
-                }
             } catch (ce: CancellationException) {
                 throw ce
             } finally {
-                runCatching {
-                    WidgetRenderExecutor.runRender {
-                        BaseVitalsWidgetProvider.updateAllActive(app)
+                withContext(NonCancellable) {
+                    runCatching {
+                        val snap = readLocalSnapshot(app)
+                        markRendered(snap)
+                        WidgetRenderExecutor.runRender {
+                            BaseVitalsWidgetProvider.updateAllActive(app)
+                        }
                     }
                 }
                 refreshing.set(false)
@@ -228,8 +314,14 @@ object VitalsController {
 
     private fun readPublicMaxCpuMhz(): Int {
         var maxKhz = 0
-        for (i in 0 until 8) {
-            val f = File("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")
+        val cpuRoot = File("/sys/devices/system/cpu")
+        val children = runCatching { cpuRoot.listFiles() }.getOrNull() ?: return 0
+        for (entry in children) {
+            val name = entry.name
+            if (!name.startsWith("cpu") || name.length <= 3) continue
+            val c3 = name[3]
+            if (c3 < '0' || c3 > '9') continue
+            val f = File(entry, "cpufreq/scaling_cur_freq")
             val line = runCatching { if (f.canRead()) f.readText().trim() else "" }.getOrDefault("")
             val khz = line.toIntOrNull() ?: 0
             if (khz > maxKhz) maxKhz = khz
@@ -238,17 +330,30 @@ object VitalsController {
     }
 
     private fun readPublicThermalTempC(): Float? {
-        for (i in 0 until 20) {
-            val dir = File("/sys/class/thermal/thermal_zone$i")
-            val type = runCatching { File(dir, "type").takeIf { it.canRead() }?.readText()?.trim().orEmpty() }
-                .getOrDefault("").lowercase(Locale.US)
-            if (type.contains("cpu") || type.contains("soc") || type.contains("skin")) {
-                val raw = runCatching { File(dir, "temp").takeIf { it.canRead() }?.readText()?.trim()?.toIntOrNull() }
-                    .getOrNull() ?: continue
-                val deg = if (raw > 1000) raw / 1000f else raw.toFloat()
-                if (deg in 12f..115f) return deg
+        val thermalRoot = File("/sys/class/thermal")
+        val zones = runCatching { thermalRoot.listFiles() }.getOrNull() ?: return null
+        var best: Float? = null
+        for (dir in zones) {
+            if (!dir.name.startsWith("thermal_zone")) continue
+            val type = runCatching {
+                File(dir, "type").takeIf { it.canRead() }?.readText()?.trim().orEmpty()
+            }.getOrDefault("").lowercase(Locale.US)
+            if (type.contains("cpu") || type.contains("soc") || type.contains("tsens") || type.contains("skin")) {
+                val raw = runCatching {
+                    File(dir, "temp").takeIf { it.canRead() }?.readText()?.trim()?.toIntOrNull()
+                }.getOrNull() ?: continue
+                val deg = when {
+                    raw > 1000 -> raw / 1000f
+                    raw > 150 -> raw / 10f
+                    else -> raw.toFloat()
+                }
+                if (deg in 12f..115f && (best == null || deg > best)) {
+                    best = deg
+                }
             }
         }
-        return null
+        return best
     }
+
+    private const val ROOT_LIVE_READ_INTERVAL_MS = 30_000L
 }

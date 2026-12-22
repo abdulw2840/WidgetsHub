@@ -42,6 +42,9 @@ object FocusTimerController {
         val presetMinutes: Int,
     )
 
+    internal fun isRemainingElapsedValid(leftMs: Long, totalMs: Long): Boolean =
+        leftMs > 0L && leftMs <= totalMs + 5_000L
+
     fun readState(context: Context): FocusState {
         val app = context.applicationContext
         val preset = WidgetPrefs.getFocusPresetMinutes(app)
@@ -55,10 +58,12 @@ object FocusTimerController {
         if (running) {
             val now = SystemClock.elapsedRealtime()
             val left = endElapsed - now
-            if (left <= 0L) {
+            // Guard against reboot resetting elapsedRealtime below the persisted endElapsedMs.
+            if (!isRemainingElapsedValid(left, totalMs)) {
                 running = false
                 endElapsed = 0L
                 remaining = totalMs
+                cancelCompletionAlarm(app)
                 WidgetPrefs.saveFocusState(app, false, 0L, totalMs, isBreak, completed)
             } else {
                 remaining = left
@@ -82,26 +87,38 @@ object FocusTimerController {
         return String.format(Locale.US, "%02d:%02d", mins, secs)
     }
 
-    fun togglePlayPause(context: Context, onFinished: (() -> Unit)? = null) {
+    fun togglePlayPause(
+        context: Context,
+        targetWidgetId: Int? = null,
+        onFinished: (() -> Unit)? = null,
+    ) {
         val app = context.applicationContext
         val st = readState(app)
         WidgetHaptics.tap(app, strong = true)
 
+        val isNowRunning: Boolean
         if (st.running) {
             val left = (st.endElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(1_000L)
             cancelCompletionAlarm(app)
             WidgetPrefs.saveFocusState(app, false, 0L, left, st.isBreakPhase, st.completedSessions)
+            isNowRunning = false
         } else {
             val left = st.remainingMs.takeIf { it >= 1_000L } ?: st.totalMs
             val endAt = SystemClock.elapsedRealtime() + left
             WidgetPrefs.saveFocusState(app, true, endAt, left, st.isBreakPhase, st.completedSessions)
             scheduleCompletionAlarm(app, endAt)
+            isNowRunning = true
         }
 
-        animateRipple(app, onFinished)
+        // Avoid scaling the Canvas card behind the stationary XML Chronometer overlay while running.
+        animateRipple(app, scaleCard = !isNowRunning, targetWidgetId = targetWidgetId, onFinished = onFinished)
     }
 
-    fun resetOrCyclePreset(context: Context, onFinished: (() -> Unit)? = null) {
+    fun resetOrCyclePreset(
+        context: Context,
+        targetWidgetId: Int? = null,
+        onFinished: (() -> Unit)? = null,
+    ) {
         val app = context.applicationContext
         val st = readState(app)
         WidgetHaptics.tap(app, strong = false)
@@ -118,7 +135,7 @@ object FocusTimerController {
             WidgetPrefs.setFocusPresetMinutes(app, nextMin)
             WidgetPrefs.saveFocusState(app, false, 0L, nextMin * 60_000L, nextBreak, st.completedSessions)
         }
-        animateRipple(app, onFinished)
+        animateRipple(app, scaleCard = true, targetWidgetId = targetWidgetId, onFinished = onFinished)
     }
 
     fun handleTimerCompleted(context: Context, onFinished: (() -> Unit)? = null) {
@@ -150,24 +167,30 @@ object FocusTimerController {
             Toast.LENGTH_SHORT,
         ).show()
 
-        animateRipple(app, onFinished)
+        animateRipple(app, scaleCard = true, targetWidgetId = null, onFinished = onFinished)
     }
 
-    private fun animateRipple(context: Context, onFinished: (() -> Unit)? = null) {
+    private fun animateRipple(
+        context: Context,
+        scaleCard: Boolean,
+        targetWidgetId: Int?,
+        onFinished: (() -> Unit)? = null,
+    ) {
         animJob?.cancel()
         animJob = scope.launch {
             try {
                 WidgetAnimators.animateTimeline(
-                    durationMs = 310L,
-                    frameIntervalMs = 34L,
+                    durationMs = 280L,
+                    frameIntervalMs = 44L,
+                    interpolator = WidgetAnimators.EMPHASIZED_DECEL,
                 ) { rawT, _ ->
-                    val pulse = 1f - sin(rawT * PI).toFloat() * 0.045f
+                    val pulse = if (scaleCard) 1f - sin(rawT * PI).toFloat() * 0.028f else 1f
                     WidgetRenderExecutor.runRender {
                         BaseFocusTimerWidgetProvider.updateAllActive(
                             context = context,
                             haloProgress = rawT,
                             pressScale = pulse,
-                            maxDimPx = if (rawT < 1f) 680 else 960,
+                            onlyWidgetId = if (rawT < 1f) targetWidgetId else null,
                         )
                     }
                 }

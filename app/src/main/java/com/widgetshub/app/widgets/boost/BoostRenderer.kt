@@ -304,6 +304,7 @@ object BoostRenderer {
             h = h,
             d = d,
             padH = 5f * d,
+            padV = 4f * d,
             maxPillHDp = 53f,
             maxWidthRatio = 3.16f,
             minWidthRatio = 2.50f,
@@ -379,11 +380,12 @@ object BoostRenderer {
         val boostOrbCx = pRight - slotPad - orbRadius
         if (isCleaning || haloProgress < 1f) {
             val haloAlpha = ((1f - haloProgress) * 145).roundToInt().coerceIn(0, 255)
+            val maxSafeR = min(min(cy - 1.5f * d, h - cy - 1.5f * d), min(boostOrbCx - 1.5f * d, w - boostOrbCx - 1.5f * d))
             drawM3HaloRing(
                 canvas = canvas,
                 cx = boostOrbCx,
                 cy = cy,
-                radius = orbRadius * 0.95f + haloProgress * 3.2f * d,
+                radius = (orbRadius * 0.95f + haloProgress * 2.6f * d).coerceAtMost(maxSafeR),
                 color = activeColor,
                 alpha = haloAlpha,
                 strokeW = 1.5f * d,
@@ -973,6 +975,7 @@ object BoostRenderer {
             h = h,
             d = d,
             padH = 5f * d,
+            padV = 4f * d,
             maxPillHDp = 53f,
             maxWidthRatio = 3.16f,
             minWidthRatio = 2.50f,
@@ -1013,12 +1016,13 @@ object BoostRenderer {
         canvas.drawCircle(boostOrbCx, cy, orbRadius - 1f * d, scratch.fillPaint)
 
         if (isCleaning || haloProgress < 1f) {
-            val haloAlpha = ((1f - haloProgress) * 195).roundToInt().coerceIn(0, 255)
+            val haloAlpha = ((1f - haloProgress) * 165).roundToInt().coerceIn(0, 255)
+            val maxSafeR = min(min(cy - 1.5f * d, h - cy - 1.5f * d), min(boostOrbCx - 1.5f * d, w - boostOrbCx - 1.5f * d))
             WidgetCanvasUtils.drawDotHalo(
                 canvas = canvas,
                 cx = boostOrbCx,
                 cy = cy,
-                radius = orbRadius + haloProgress * 3.4f * d,
+                radius = (orbRadius + haloProgress * 2.6f * d).coerceAtMost(maxSafeR),
                 accentColor = accentColor,
                 alpha = haloAlpha,
                 density = d,

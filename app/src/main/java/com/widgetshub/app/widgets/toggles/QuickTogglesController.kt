@@ -4,12 +4,10 @@ import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.provider.Settings
-import android.view.animation.OvershootInterpolator
 import android.widget.Toast
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.root.RootRingerManager
-import com.widgetshub.app.widgets.PermissionPromptActivity
 import com.widgetshub.app.widgets.WidgetAnimators
 import com.widgetshub.app.widgets.WidgetHaptics
 import com.widgetshub.app.widgets.WidgetRenderExecutor
@@ -19,14 +17,18 @@ import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Hardware control capsule driving Flashlight/Torch, Auto-Rotate lock, and 30m Caffeine screen-on.
  * - Torch works out-of-the-box with CameraManager (no CAMERA permission needed).
- * - Rotate & Caffeine use UID-0 root when granted, or WRITE_SETTINGS (with prompt fallback).
+ * - Rotate & Caffeine use UID-0 root when granted, or WRITE_SETTINGS (routing taps directly to
+ *   PermissionPromptActivity when neither is available).
  */
 object QuickTogglesController {
 
@@ -44,7 +46,11 @@ object QuickTogglesController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val busy = AtomicBoolean(false)
-    private val spring = OvershootInterpolator(1.18f)
+
+    @Volatile
+    private var animating: Boolean = false
+
+    fun isAnimating(): Boolean = animating
 
     fun readState(context: Context): ToggleState {
         val rotateOn = runCatching {
@@ -67,6 +73,7 @@ object QuickTogglesController {
     fun toggleWithAnimation(
         context: Context,
         slot: Int,
+        targetWidgetId: Int? = null,
         onFinished: (() -> Unit)? = null,
     ) {
         val app = context.applicationContext
@@ -75,13 +82,16 @@ object QuickTogglesController {
             return
         }
 
+        animating = true
         WidgetHaptics.tap(app, strong = true)
         val initialState = readState(app)
 
         scope.launch {
             try {
                 val actionDeferred = async(Dispatchers.IO) {
-                    executeToggle(app, slot, initialState)
+                    withTimeoutOrNull(4_500L) {
+                        executeToggle(app, slot, initialState)
+                    } ?: ToggleOutcome(succeeded = false, needsWritePrompt = slot != SLOT_TORCH)
                 }
 
                 val optimisticState = when (slot) {
@@ -90,46 +100,46 @@ object QuickTogglesController {
                     else -> initialState.copy(caffeineOn = !initialState.caffeineOn)
                 }
 
-                // 310ms wall-clock ~28fps spring pop + per-icon choreographed transition
+                // Brisk 260ms M3 Emphasized Decelerate pulse-in (~23fps) that never clips card borders.
                 WidgetAnimators.animateTimeline(
-                    durationMs = 310L,
-                    frameIntervalMs = 34L,
-                    interpolator = spring,
+                    durationMs = 260L,
+                    frameIntervalMs = 42L,
+                    interpolator = WidgetAnimators.EMPHASIZED_DECEL,
                 ) { rawT, easedT ->
-                    val pulseScale = 1f + sin(rawT * PI).toFloat() * 0.095f
+                    val pressScale = 1f - sin(rawT * PI).toFloat() * 0.042f
                     WidgetRenderExecutor.runRender {
                         BaseQuickTogglesWidgetProvider.updateAllActive(
                             context = app,
                             stateOverride = optimisticState,
                             animSlot = slot,
                             animProgress = rawT,
-                            slotScale = pulseScale,
+                            slotScale = pressScale,
                             iconEased = easedT,
-                            maxDimPx = if (rawT < 1f) 700 else 960,
+                            onlyWidgetId = if (rawT < 1f) targetWidgetId else null,
                         )
                     }
                 }
 
                 val outcome = actionDeferred.await()
-                WidgetRenderExecutor.runRender {
-                    BaseQuickTogglesWidgetProvider.updateAllActive(app)
-                }
 
                 if (outcome.needsWritePrompt) {
-                    runCatching {
-                        app.startActivity(
-                            PermissionPromptActivity.createIntent(
-                                app,
-                                PermissionPromptActivity.MODE_TOGGLES_WRITE,
-                            ),
-                        )
-                    }
+                    // Android 10+ blocks startActivity from BroadcastReceiver; inform user and let
+                    // updated PendingIntents route the next tap directly to PermissionPromptActivity.
+                    Toast.makeText(app, R.string.toggles_status_torch_only, Toast.LENGTH_SHORT).show()
                 } else if (outcome.toastText != null) {
                     Toast.makeText(app, outcome.toastText, Toast.LENGTH_SHORT).show()
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } finally {
+                animating = false
+                withContext(NonCancellable) {
+                    runCatching {
+                        WidgetRenderExecutor.runRender {
+                            BaseQuickTogglesWidgetProvider.updateAllActive(app)
+                        }
+                    }
+                }
                 busy.set(false)
                 onFinished?.invoke()
             }

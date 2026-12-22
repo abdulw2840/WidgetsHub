@@ -185,6 +185,7 @@ object FocusTimerRenderer {
             h = h,
             d = d,
             padH = 5f * d,
+            padV = 4f * d,
             maxPillHDp = 53f,
             maxWidthRatio = 3.16f,
             minWidthRatio = 2.50f,
@@ -219,8 +220,18 @@ object FocusTimerRenderer {
         canvas.drawArc(arcRect, -90f, 360f * progress, false, scratch.strokePaint)
 
         if (haloProgress < 1f) {
-            val alpha = ((1f - haloProgress) * 185).roundToInt().coerceIn(0, 255)
-            WidgetCanvasUtils.drawDotHalo(canvas, leftCx, cy, orbR + haloProgress * 3.4f * d, accent, alpha, d, scratch = scratch)
+            val alpha = ((1f - haloProgress) * 165).roundToInt().coerceIn(0, 255)
+            val maxSafeR = min(min(cy - 1.5f * d, h - cy - 1.5f * d), min(leftCx - 1.5f * d, w - leftCx - 1.5f * d))
+            WidgetCanvasUtils.drawDotHalo(
+                canvas,
+                leftCx,
+                cy,
+                (orbR + haloProgress * 2.6f * d).coerceAtMost(maxSafeR),
+                accent,
+                alpha,
+                d,
+                scratch = scratch,
+            )
         }
 
         drawPlayPauseGlyph(canvas, leftCx, cy, orbDiameter * 0.50f, surface.primaryText, state.running, d, scratch)

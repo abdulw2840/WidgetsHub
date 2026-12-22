@@ -28,6 +28,8 @@ object WidgetRenderExecutor {
         withContext(dispatcher) { block() }
 
     fun launchRender(block: () -> Unit) {
-        appRenderScope.launch { block() }
+        appRenderScope.launch {
+            runCatching { block() }
+        }
     }
 }

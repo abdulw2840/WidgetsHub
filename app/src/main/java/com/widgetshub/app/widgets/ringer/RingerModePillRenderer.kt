@@ -62,8 +62,9 @@ object RingerModePillRenderer {
             w = bmpW.toFloat(),
             h = bmpH.toFloat(),
             d = d,
-            padH = 3f * d,
-            maxPillHDp = 58f,
+            padH = 4f * d,
+            padV = 4f * d,
+            maxPillHDp = 56f,
             maxWidthRatio = 3.22f,
             minWidthRatio = 2.55f,
             outRect = scratch.rectA,
@@ -127,12 +128,17 @@ object RingerModePillRenderer {
         canvas.drawCircle(thumbCx, cy, puckRadius, slotRingPaint)
 
         if (iconAnimProgress < 1f) {
-            val haloAlpha = ((1f - iconAnimProgress) * 190).roundToInt().coerceIn(0, 255)
+            val haloAlpha = ((1f - iconAnimProgress) * 165).roundToInt().coerceIn(0, 255)
+            val maxSafeR = kotlin.math.min(
+                kotlin.math.min(cy - 1.5f * d, bmpH - cy - 1.5f * d),
+                kotlin.math.min(thumbCx - 1.5f * d, bmpW - thumbCx - 1.5f * d),
+            )
+            val haloR = (puckRadius + iconAnimProgress * 2.8f * d).coerceAtMost(maxSafeR)
             WidgetCanvasUtils.drawDotHalo(
                 canvas = canvas,
                 cx = thumbCx,
                 cy = cy,
-                radius = puckRadius + iconAnimProgress * 3.8f * d,
+                radius = haloR,
                 accentColor = thumbAccent,
                 alpha = haloAlpha,
                 density = d,
@@ -372,6 +378,7 @@ object RingerModePillRenderer {
     ) {
         fillPaint.color = color
         bellPath.reset()
+        bellPath.fillType = Path.FillType.WINDING
         bellPath.moveTo(cx - r * 0.58f, cy + r * 0.42f)
         bellPath.lineTo(cx - r * 0.46f, cy + r * 0.18f)
         bellPath.quadTo(cx - r * 0.46f, cy - r * 0.54f, cx, cy - r * 0.54f)

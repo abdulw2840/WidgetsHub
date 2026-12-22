@@ -15,7 +15,7 @@ import com.widgetshub.app.widgets.PermissionPromptActivity
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
 
-/** Base AppWidgetProvider for Boost & Clean (Color, Monochrome, Material You). */
+/** Base AppWidgetProvider for Boost & Clean (Color, Monochrome, Material You, Liquid Glass). */
 abstract class BaseBoostWidgetProvider(
     private val themeStyle: WidgetThemeStyle,
 ) : AppWidgetProvider() {
@@ -34,7 +34,7 @@ abstract class BaseBoostWidgetProvider(
             val options = appWidgetManager.getAppWidgetOptions(id)
             appWidgetManager.updateAppWidget(
                 id,
-                buildRemoteViews(context, id, themeStyle, options),
+                buildResponsiveViews(context, id, themeStyle, options),
             )
         }
     }
@@ -48,12 +48,13 @@ abstract class BaseBoostWidgetProvider(
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         appWidgetManager.updateAppWidget(
             appWidgetId,
-            buildRemoteViews(context, appWidgetId, themeStyle, newOptions),
+            buildResponsiveViews(context, appWidgetId, themeStyle, newOptions),
         )
     }
 
     companion object {
         const val ACTION_RUN_BOOST = "com.widgetshub.app.action.RUN_BOOST_CLEAN"
+        const val EXTRA_WIDGET_ID = "extra_widget_id"
 
         private val ALL_PROVIDERS = listOf(
             BoostWidgetProvider::class.java to WidgetThemeStyle.COLOR,
@@ -72,16 +73,18 @@ abstract class BaseBoostWidgetProvider(
             pressScale: Float = 1f,
             headlineOverride: String? = null,
             maxDimPx: Int = 960,
+            onlyWidgetId: Int? = null,
         ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
             ALL_PROVIDERS.forEach { (cls, style) ->
                 val ids = manager.getAppWidgetIds(ComponentName(app, cls))
                 ids.forEach { id ->
+                    if (onlyWidgetId != null && id != onlyWidgetId) return@forEach
                     val options = manager.getAppWidgetOptions(id)
                     manager.updateAppWidget(
                         id,
-                        buildRemoteViews(
+                        buildResponsiveViews(
                             context = app,
                             widgetId = id,
                             themeStyle = style,
@@ -100,7 +103,7 @@ abstract class BaseBoostWidgetProvider(
             }
         }
 
-        private fun buildRemoteViews(
+        private fun buildResponsiveViews(
             context: Context,
             widgetId: Int,
             themeStyle: WidgetThemeStyle,
@@ -113,13 +116,11 @@ abstract class BaseBoostWidgetProvider(
             pressScale: Float = 1f,
             headlineOverride: String? = null,
             maxDimPx: Int = 960,
-        ): RemoteViews {
-            val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(
-                context = context,
-                options = options,
-                defaultWidthDp = 156f,
-                defaultHeightDp = 58f,
-            )
+        ): RemoteViews = WidgetSizeUtils.buildResponsiveRemoteViews(
+            options = options,
+            defaultWidthDp = 156f,
+            defaultHeightDp = 58f,
+        ) { boxW, boxH ->
             val bitmap = BoostRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
@@ -157,12 +158,13 @@ abstract class BaseBoostWidgetProvider(
                     widgetId + 900,
                     Intent(context, BoostActionReceiver::class.java).apply {
                         action = ACTION_RUN_BOOST
+                        putExtra(EXTRA_WIDGET_ID, widgetId)
                     },
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
             }
 
-            return RemoteViews(context.packageName, R.layout.boost_canvas_widget).apply {
+            RemoteViews(context.packageName, R.layout.boost_canvas_widget).apply {
                 setImageViewBitmap(R.id.boost_canvas_image, bitmap)
                 setOnClickPendingIntent(R.id.boost_canvas_root, clickPi)
             }

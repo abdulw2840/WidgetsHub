@@ -5,7 +5,6 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.view.animation.OvershootInterpolator
 import android.widget.Toast
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
@@ -23,10 +22,12 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -52,7 +53,6 @@ object BoostController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val runningFlag = AtomicBoolean(false)
-    private val settleInterpolator = OvershootInterpolator(1.08f)
 
     fun readMemory(context: Context): MemorySnapshot {
         val am = context.getSystemService(ActivityManager::class.java)
@@ -78,7 +78,11 @@ object BoostController {
         return "$kb KB"
     }
 
-    fun runBoostWithAnimation(context: Context, onFinished: (() -> Unit)? = null) {
+    fun runBoostWithAnimation(
+        context: Context,
+        targetWidgetId: Int? = null,
+        onFinished: (() -> Unit)? = null,
+    ) {
         val app = context.applicationContext
         if (!runningFlag.compareAndSet(false, true)) {
             onFinished?.invoke()
@@ -101,22 +105,22 @@ object BoostController {
             try {
                 val cleaningLabel = app.getString(R.string.boost_cleaning)
                 val cleanDeferred = async(Dispatchers.IO) {
-                    withTimeoutOrNull(4400L) {
+                    withTimeoutOrNull(4200L) {
                         performCleanAndBoost(app, before)
                     } ?: fallbackLocalSummary(app, before)
                 }
 
-                // Continuous wall-clock ~25fps comet arc spin while cleanDeferred works (never stalls!)
+                // Smooth ~21fps comet arc spin with continuous tactile press curve and uniform resolution.
                 WidgetAnimators.animateWhileDeferred(
                     deferred = cleanDeferred,
-                    maxWaitMs = 4600L,
+                    maxWaitMs = 4400L,
                     minVisualMs = 340L,
-                    frameIntervalMs = 40L,
-                ) { elapsedMs, step ->
-                    val sweep = ((elapsedMs * 0.44f) % 360f)
+                    frameIntervalMs = 48L,
+                ) { elapsedMs, _ ->
+                    val sweep = ((elapsedMs * 0.42f) % 360f)
                     val phase = (elapsedMs / 380f) * kotlin.math.PI.toFloat()
-                    val halo = ((elapsedMs % 520L) / 520f)
-                    val scale = if (step == 0) 0.955f else 1f
+                    val halo = ((elapsedMs % 560L) / 560f)
+                    val scale = WidgetAnimators.tactilePressScale(elapsedMs, durationMs = 200L, depth = 0.028f)
                     WidgetRenderExecutor.runRender {
                         BaseBoostWidgetProvider.updateAllActive(
                             context = app,
@@ -127,7 +131,7 @@ object BoostController {
                             haloProgress = halo,
                             pressScale = scale,
                             headlineOverride = cleaningLabel,
-                            maxDimPx = 680,
+                            onlyWidgetId = targetWidgetId,
                         )
                     }
                 }
@@ -136,11 +140,11 @@ object BoostController {
                 WidgetPrefs.saveBoostSummary(app, summary.headline, System.currentTimeMillis(), 4200L)
                 WidgetHaptics.complete(app)
 
-                // Fluid ~26fps elastic drop of RAM percentage gauge + expanding dot-halo burst
+                // Smooth M3 Emphasized Decelerate drop of RAM % gauge (no card pop-out clipping).
                 WidgetAnimators.animateTimeline(
-                    durationMs = 360L,
-                    frameIntervalMs = 36L,
-                    interpolator = settleInterpolator,
+                    durationMs = 340L,
+                    frameIntervalMs = 44L,
+                    interpolator = WidgetAnimators.EMPHASIZED_DECEL,
                 ) { rawT, easedT ->
                     val interpPct = (summary.beforePct + (summary.afterPct - summary.beforePct) * easedT)
                         .roundToInt()
@@ -152,9 +156,9 @@ object BoostController {
                             isCleaning = false,
                             sweepAngle = 0f,
                             haloProgress = rawT,
-                            pressScale = if (rawT < 1f) 1f + (1f - rawT) * 0.02f else 1f,
+                            pressScale = 1f,
                             headlineOverride = summary.headline,
-                            maxDimPx = if (rawT < 1f) 680 else 960,
+                            onlyWidgetId = if (rawT < 1f) targetWidgetId else null,
                         )
                     }
                 }
@@ -184,9 +188,11 @@ object BoostController {
             } finally {
                 if (!landedClean) {
                     WidgetPrefs.clearBoostCelebration(app)
-                    runCatching {
-                        WidgetRenderExecutor.runRender {
-                            BaseBoostWidgetProvider.updateAllActive(app, isCleaning = false)
+                    withContext(NonCancellable) {
+                        runCatching {
+                            WidgetRenderExecutor.runRender {
+                                BaseBoostWidgetProvider.updateAllActive(app, isCleaning = false)
+                            }
                         }
                     }
                 }

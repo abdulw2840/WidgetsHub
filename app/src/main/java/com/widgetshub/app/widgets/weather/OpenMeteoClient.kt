@@ -100,8 +100,8 @@ object OpenMeteoClient {
 
     private fun httpGet(urlStr: String): String {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 8000
+            connectTimeout = 5000
+            readTimeout = 5000
             requestMethod = "GET"
         }
         return try {

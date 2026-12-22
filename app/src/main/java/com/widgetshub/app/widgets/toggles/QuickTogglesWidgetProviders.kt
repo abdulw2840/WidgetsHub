@@ -7,14 +7,17 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.RemoteViews
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
+import com.widgetshub.app.root.RootRingerManager
 import com.widgetshub.app.sync.WidgetSyncJobService
+import com.widgetshub.app.widgets.PermissionPromptActivity
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
 
-/** Base AppWidgetProvider for the 3 Quick Toggles styles (Color, Monochrome, Material You). */
+/** Base AppWidgetProvider for Quick Toggles (Color, Monochrome, Material You, Liquid Glass). */
 abstract class BaseQuickTogglesWidgetProvider(
     private val themeStyle: WidgetThemeStyle,
 ) : AppWidgetProvider() {
@@ -45,7 +48,7 @@ abstract class BaseQuickTogglesWidgetProvider(
             val options = appWidgetManager.getAppWidgetOptions(id)
             appWidgetManager.updateAppWidget(
                 id,
-                buildRemoteViews(context, id, themeStyle, options, state),
+                buildResponsiveViews(context, id, themeStyle, options, state),
             )
         }
     }
@@ -60,7 +63,7 @@ abstract class BaseQuickTogglesWidgetProvider(
         val state = QuickTogglesController.readState(context)
         appWidgetManager.updateAppWidget(
             appWidgetId,
-            buildRemoteViews(context, appWidgetId, themeStyle, newOptions, state),
+            buildResponsiveViews(context, appWidgetId, themeStyle, newOptions, state),
         )
     }
 
@@ -68,6 +71,7 @@ abstract class BaseQuickTogglesWidgetProvider(
         const val ACTION_TOGGLE_TORCH = "com.widgetshub.app.action.TOGGLE_TORCH"
         const val ACTION_TOGGLE_ROTATE = "com.widgetshub.app.action.TOGGLE_ROTATE"
         const val ACTION_TOGGLE_CAFFEINE = "com.widgetshub.app.action.TOGGLE_CAFFEINE"
+        const val EXTRA_WIDGET_ID = "extra_widget_id"
 
         private val ALL_PROVIDERS = listOf(
             QuickTogglesWidgetProvider::class.java to WidgetThemeStyle.COLOR,
@@ -92,6 +96,7 @@ abstract class BaseQuickTogglesWidgetProvider(
             slotScale: Float = 1f,
             iconEased: Float = 1f,
             maxDimPx: Int = 960,
+            onlyWidgetId: Int? = null,
         ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
@@ -99,10 +104,11 @@ abstract class BaseQuickTogglesWidgetProvider(
             ALL_PROVIDERS.forEach { (cls, style) ->
                 val ids = manager.getAppWidgetIds(ComponentName(app, cls))
                 ids.forEach { id ->
+                    if (onlyWidgetId != null && id != onlyWidgetId) return@forEach
                     val options = manager.getAppWidgetOptions(id)
                     manager.updateAppWidget(
                         id,
-                        buildRemoteViews(
+                        buildResponsiveViews(
                             context = app,
                             widgetId = id,
                             themeStyle = style,
@@ -119,7 +125,7 @@ abstract class BaseQuickTogglesWidgetProvider(
             }
         }
 
-        private fun buildRemoteViews(
+        private fun buildResponsiveViews(
             context: Context,
             widgetId: Int,
             themeStyle: WidgetThemeStyle,
@@ -130,13 +136,11 @@ abstract class BaseQuickTogglesWidgetProvider(
             slotScale: Float = 1f,
             iconEased: Float = 1f,
             maxDimPx: Int = 960,
-        ): RemoteViews {
-            val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(
-                context = context,
-                options = options,
-                defaultWidthDp = 156f,
-                defaultHeightDp = 58f,
-            )
+        ): RemoteViews = WidgetSizeUtils.buildResponsiveRemoteViews(
+            options = options,
+            defaultWidthDp = 156f,
+            defaultHeightDp = 58f,
+        ) { boxW, boxH ->
             val rendered = QuickTogglesRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
@@ -157,7 +161,27 @@ abstract class BaseQuickTogglesWidgetProvider(
                 R.layout.quick_toggles_widget
             }
 
-            return RemoteViews(context.packageName, layoutRes).apply {
+            val hasRoot = WidgetPrefs.wasRootKnownGranted(context) ||
+                RootRingerManager.get(context).getCachedRootState() == true
+            val canWrite = hasRoot || Settings.System.canWrite(context)
+
+            val sysSettingPi = { action: String, reqCode: Int ->
+                if (!canWrite && !WidgetPrefs.isTogglesWritePromptDismissed(context)) {
+                    PendingIntent.getActivity(
+                        context,
+                        reqCode,
+                        PermissionPromptActivity.createIntent(
+                            context,
+                            PermissionPromptActivity.MODE_TOGGLES_WRITE,
+                        ),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                } else {
+                    clickPi(context, action, widgetId, reqCode)
+                }
+            }
+
+            RemoteViews(context.packageName, layoutRes).apply {
                 setImageViewBitmap(R.id.toggles_canvas_image, rendered.bitmap)
                 setViewPadding(
                     R.id.toggles_touch_overlay,
@@ -168,25 +192,31 @@ abstract class BaseQuickTogglesWidgetProvider(
                 )
                 setOnClickPendingIntent(
                     R.id.btn_toggle_torch,
-                    clickPi(context, ACTION_TOGGLE_TORCH, widgetId * 10 + 4),
+                    clickPi(context, ACTION_TOGGLE_TORCH, widgetId, widgetId * 10 + 4),
                 )
                 setOnClickPendingIntent(
                     R.id.btn_toggle_rotate,
-                    clickPi(context, ACTION_TOGGLE_ROTATE, widgetId * 10 + 5),
+                    sysSettingPi(ACTION_TOGGLE_ROTATE, widgetId * 10 + 5),
                 )
                 setOnClickPendingIntent(
                     R.id.btn_toggle_caffeine,
-                    clickPi(context, ACTION_TOGGLE_CAFFEINE, widgetId * 10 + 6),
+                    sysSettingPi(ACTION_TOGGLE_CAFFEINE, widgetId * 10 + 6),
                 )
             }
         }
 
-        private fun clickPi(context: Context, action: String, reqCode: Int): PendingIntent {
+        private fun clickPi(
+            context: Context,
+            action: String,
+            widgetId: Int,
+            reqCode: Int,
+        ): PendingIntent {
             return PendingIntent.getBroadcast(
                 context,
                 reqCode,
                 Intent(context, QuickTogglesActionReceiver::class.java).apply {
                     this.action = action
+                    putExtra(EXTRA_WIDGET_ID, widgetId)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )

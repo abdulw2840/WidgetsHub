@@ -1,5 +1,6 @@
 package com.widgetshub.app.widgets.toggles
 
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -14,8 +15,12 @@ class QuickTogglesActionReceiver : BroadcastReceiver() {
             BaseQuickTogglesWidgetProvider.ACTION_TOGGLE_CAFFEINE -> QuickTogglesController.SLOT_CAFFEINE
             else -> return
         }
+        val widgetId = intent.getIntExtra(
+            BaseQuickTogglesWidgetProvider.EXTRA_WIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID,
+        ).takeIf { it > 0 }
         val pendingResult = goAsync()
-        QuickTogglesController.toggleWithAnimation(context, slot) {
+        QuickTogglesController.toggleWithAnimation(context, slot, targetWidgetId = widgetId) {
             pendingResult.finish()
         }
     }

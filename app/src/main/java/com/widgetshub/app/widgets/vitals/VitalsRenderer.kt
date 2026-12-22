@@ -71,6 +71,9 @@ object VitalsRenderer {
         val scratch = WidgetCanvasUtils.scratch()
 
         val snap = VitalsController.readLocalSnapshot(context)
+        if (waveProgress >= 1f && haloProgress >= 1f) {
+            VitalsController.markRendered(snap)
+        }
         val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
         val isMaterialYou = themeStyle == WidgetThemeStyle.MATERIAL_YOU && surface.palette != null
         val fahrenheit = WidgetPrefs.isVitalsFahrenheit(context)
@@ -135,6 +138,7 @@ object VitalsRenderer {
             h = h,
             d = d,
             padH = 5f * d,
+            padV = 4f * d,
             maxPillHDp = 54f,
             maxWidthRatio = if (widePill) 6.2f else 3.20f,
             minWidthRatio = 2.50f,
@@ -156,6 +160,11 @@ object VitalsRenderer {
         val orbCx = pillRect.left + slotPad + orbR
 
         if (isMaterialYou && surface.palette != null) {
+            val spinDeg = if (haloProgress < 1f) {
+                kotlin.math.sin(haloProgress * kotlin.math.PI).toFloat() * 18f
+            } else {
+                0f
+            }
             WidgetCanvasUtils.drawExpressiveScallop(
                 canvas = canvas,
                 cx = orbCx,
@@ -164,7 +173,7 @@ object VitalsRenderer {
                 fillColor = surface.palette.primary,
                 lobes = 8,
                 amplitudeRatio = 0.08f,
-                rotationDeg = (waveProgress - 1f) * 35f,
+                rotationDeg = spinDeg,
                 scratch = scratch,
             )
             val p = scratch.textPaint
@@ -208,8 +217,18 @@ object VitalsRenderer {
         }
 
         if (haloProgress < 1f) {
-            val alpha = ((1f - haloProgress) * 175).roundToInt().coerceIn(0, 255)
-            WidgetCanvasUtils.drawDotHalo(canvas, orbCx, cy, orbR + haloProgress * 3.2f * d, primary.accent, alpha, d, scratch = scratch)
+            val alpha = ((1f - haloProgress) * 160).roundToInt().coerceIn(0, 255)
+            val maxSafeR = min(min(cy - 1.5f * d, h - cy - 1.5f * d), min(orbCx - 1.5f * d, w - orbCx - 1.5f * d))
+            WidgetCanvasUtils.drawDotHalo(
+                canvas,
+                orbCx,
+                cy,
+                (orbR + haloProgress * 2.6f * d).coerceAtMost(maxSafeR),
+                primary.accent,
+                alpha,
+                d,
+                scratch = scratch,
+            )
         }
 
         val p = scratch.textPaint
@@ -521,16 +540,19 @@ object VitalsRenderer {
         }
 
         if (haloProgress < 1f) {
-            val haloAlpha = ((1f - haloProgress) * 165).roundToInt().coerceIn(0, 255)
-            WidgetCanvasUtils.drawDotHalo(
-                canvas = canvas,
-                cx = cardRect.centerX(),
-                cy = cardRect.centerY(),
-                radius = min(cw, ch) * 0.48f + haloProgress * 4f * d,
-                accentColor = metrics[0].accent,
-                alpha = haloAlpha,
-                density = d,
-                scratch = scratch,
+            val haloAlpha = ((1f - haloProgress) * 145).roundToInt().coerceIn(0, 255)
+            val inset = (1f - haloProgress) * 2.5f * d
+            val pulseRect = scratch.rectB.apply {
+                set(cardRect.left + inset, cardRect.top + inset, cardRect.right - inset, cardRect.bottom - inset)
+            }
+            scratch.strokePaint.pathEffect = null
+            scratch.strokePaint.strokeWidth = 1.8f * d
+            scratch.strokePaint.color = ColorUtils.setAlphaComponent(metrics[0].accent, haloAlpha)
+            canvas.drawRoundRect(
+                pulseRect,
+                (outerCorner - inset * 0.5f).coerceAtLeast(4f * d),
+                (outerCorner - inset * 0.5f).coerceAtLeast(4f * d),
+                scratch.strokePaint,
             )
         }
 

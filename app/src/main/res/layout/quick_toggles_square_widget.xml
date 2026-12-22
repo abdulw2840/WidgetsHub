@@ -21,7 +21,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="@drawable/ringer_segment_ripple"
+            android:background="@drawable/widget_pill_ripple"
             android:clickable="true"
             android:contentDescription="@string/toggles_torch_desc"
             android:focusable="true" />
@@ -31,7 +31,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="@drawable/ringer_segment_ripple"
+            android:background="@drawable/widget_pill_ripple"
             android:clickable="true"
             android:contentDescription="@string/toggles_rotate_desc"
             android:focusable="true" />
@@ -41,7 +41,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="@drawable/ringer_segment_ripple"
+            android:background="@drawable/widget_pill_ripple"
             android:clickable="true"
             android:contentDescription="@string/toggles_caffeine_desc"
             android:focusable="true" />

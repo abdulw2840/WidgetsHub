@@ -3,13 +3,13 @@
     android:id="@+id/clock_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/ringer_segment_ripple">
+    android:background="@drawable/widget_card_ripple">
 
     <ImageView
         android:id="@+id/clock_canvas_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@null"
-        android:scaleType="fitXY" />
+        android:scaleType="fitCenter" />
 
 </FrameLayout>

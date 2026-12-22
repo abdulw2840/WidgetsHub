@@ -1,5 +1,6 @@
 package com.widgetshub.app.widgets.vitals
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -10,17 +11,32 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
+import com.widgetshub.app.sync.WidgetSyncJobService
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
 
-/** Base AppWidgetProvider for System Vitals (Color, Monochrome, Material You). */
+/** Base AppWidgetProvider for System Info (Color, Monochrome, Material You, Liquid Glass). */
 abstract class BaseVitalsWidgetProvider(
     private val themeStyle: WidgetThemeStyle,
 ) : AppWidgetProvider() {
 
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        WidgetSyncJobService.syncVitalsSchedule(context)
+        syncLiveSchedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetSyncJobService.syncVitalsSchedule(context)
+        syncLiveSchedule(context)
+    }
+
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         WidgetPrefs.clearWidgetIds(context, appWidgetIds)
+        WidgetSyncJobService.syncVitalsSchedule(context)
+        syncLiveSchedule(context)
     }
 
     override fun onUpdate(
@@ -28,9 +44,14 @@ abstract class BaseVitalsWidgetProvider(
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        WidgetSyncJobService.syncVitalsSchedule(context)
+        syncLiveSchedule(context)
         appWidgetIds.forEach { id ->
             val options = appWidgetManager.getAppWidgetOptions(id)
-            appWidgetManager.updateAppWidget(id, buildRemoteViews(context, id, themeStyle, options))
+            appWidgetManager.updateAppWidget(
+                id,
+                buildResponsiveViews(context, id, themeStyle, options),
+            )
         }
     }
 
@@ -43,12 +64,15 @@ abstract class BaseVitalsWidgetProvider(
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         appWidgetManager.updateAppWidget(
             appWidgetId,
-            buildRemoteViews(context, appWidgetId, themeStyle, newOptions),
+            buildResponsiveViews(context, appWidgetId, themeStyle, newOptions),
         )
     }
 
     companion object {
         const val ACTION_REFRESH_VITALS = "com.widgetshub.app.action.REFRESH_VITALS"
+        const val ACTION_VITALS_TICK = "com.widgetshub.app.action.VITALS_LIVE_TICK"
+        const val EXTRA_WIDGET_ID = "extra_widget_id"
+        private const val LIVE_HEARTBEAT_INTERVAL_MS = 60_000L
 
         private val ALL_PROVIDERS = listOf(
             VitalsWidgetProvider::class.java to WidgetThemeStyle.COLOR,
@@ -57,22 +81,61 @@ abstract class BaseVitalsWidgetProvider(
             VitalsLiquidGlassWidgetProvider::class.java to WidgetThemeStyle.LIQUID_GLASS,
         )
 
+        fun hasAnyActiveWidgets(context: Context): Boolean {
+            val app = context.applicationContext
+            val manager = AppWidgetManager.getInstance(app) ?: return false
+            return ALL_PROVIDERS.any { (cls, _) ->
+                manager.getAppWidgetIds(ComponentName(app, cls)).isNotEmpty()
+            }
+        }
+
+        /**
+         * Arms a non-wakeup RTC alarm so killed processes revive right after the screen wakes
+         * without waking the CPU during sleep/Doze. Requires no exact-alarm permission.
+         */
+        fun syncLiveSchedule(context: Context) {
+            val app = context.applicationContext
+            val am = app.getSystemService(AlarmManager::class.java) ?: return
+            val pi = tickPendingIntent(app)
+            if (!hasAnyActiveWidgets(app)) {
+                runCatching { am.cancel(pi) }
+                return
+            }
+            val triggerAt = System.currentTimeMillis() + LIVE_HEARTBEAT_INTERVAL_MS
+            runCatching {
+                am.setWindow(AlarmManager.RTC, triggerAt, 15_000L, pi)
+            }
+        }
+
+        private fun tickPendingIntent(context: Context): PendingIntent {
+            return PendingIntent.getBroadcast(
+                context,
+                3102,
+                Intent(context, VitalsActionReceiver::class.java).apply {
+                    action = ACTION_VITALS_TICK
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
         fun updateAllActive(
             context: Context,
             waveProgress: Float = 1f,
             haloProgress: Float = 1f,
             pressScale: Float = 1f,
             maxDimPx: Int = 960,
+            onlyWidgetId: Int? = null,
         ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
             ALL_PROVIDERS.forEach { (cls, style) ->
                 val ids = manager.getAppWidgetIds(ComponentName(app, cls))
                 ids.forEach { id ->
+                    if (onlyWidgetId != null && id != onlyWidgetId) return@forEach
                     val options = manager.getAppWidgetOptions(id)
                     manager.updateAppWidget(
                         id,
-                        buildRemoteViews(
+                        buildResponsiveViews(
                             context = app,
                             widgetId = id,
                             themeStyle = style,
@@ -87,7 +150,7 @@ abstract class BaseVitalsWidgetProvider(
             }
         }
 
-        private fun buildRemoteViews(
+        private fun buildResponsiveViews(
             context: Context,
             widgetId: Int,
             themeStyle: WidgetThemeStyle,
@@ -96,13 +159,11 @@ abstract class BaseVitalsWidgetProvider(
             haloProgress: Float = 1f,
             pressScale: Float = 1f,
             maxDimPx: Int = 960,
-        ): RemoteViews {
-            val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(
-                context = context,
-                options = options,
-                defaultWidthDp = 156f,
-                defaultHeightDp = 58f,
-            )
+        ): RemoteViews = WidgetSizeUtils.buildResponsiveRemoteViews(
+            options = options,
+            defaultWidthDp = 156f,
+            defaultHeightDp = 58f,
+        ) { boxW, boxH ->
             val bitmap = VitalsRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
@@ -120,11 +181,12 @@ abstract class BaseVitalsWidgetProvider(
                 widgetId + 1100,
                 Intent(context, VitalsActionReceiver::class.java).apply {
                     action = ACTION_REFRESH_VITALS
+                    putExtra(EXTRA_WIDGET_ID, widgetId)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-            return RemoteViews(context.packageName, R.layout.vitals_canvas_widget).apply {
+            RemoteViews(context.packageName, R.layout.vitals_canvas_widget).apply {
                 setImageViewBitmap(R.id.vitals_canvas_image, bitmap)
                 setOnClickPendingIntent(R.id.vitals_canvas_root, clickPi)
             }

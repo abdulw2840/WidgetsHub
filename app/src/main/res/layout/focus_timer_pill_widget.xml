@@ -38,7 +38,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="2.5"
-            android:background="@drawable/ringer_segment_ripple"
+            android:background="@drawable/widget_pill_ripple"
             android:clickable="true"
             android:contentDescription="@string/focus_toggle_desc"
             android:focusable="true" />
@@ -48,7 +48,7 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@drawable/ringer_segment_ripple"
+            android:background="@drawable/widget_pill_ripple"
             android:clickable="true"
             android:contentDescription="@string/focus_reset_desc"
             android:focusable="true" />

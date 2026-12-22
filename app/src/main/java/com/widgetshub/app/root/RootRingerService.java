@@ -16,6 +16,7 @@ import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import org.chickenhook.restrictionbypass.RestrictionBypass;
@@ -74,13 +75,19 @@ public class RootRingerService extends RootService {
         @Override
         public boolean setRingerModeInternal(int mode) {
             try {
-                AudioManager audioManager =
-                        ContextCompat.getSystemService(mContext, AudioManager.class);
+                AudioManager audioManager = mContext.getSystemService(AudioManager.class);
+                if (audioManager == null) {
+                    audioManager = ContextCompat.getSystemService(mContext, AudioManager.class);
+                }
                 if (audioManager != null) {
                     Method setInternal =
                             findMethod(AudioManager.class, "setRingerModeInternal", int.class);
                     if (setInternal != null) {
                         setInternal.invoke(audioManager, mode);
+                        if (audioManager.getRingerMode() == mode) {
+                            return true;
+                        }
+                        SystemClock.sleep(25L);
                         if (audioManager.getRingerMode() == mode) {
                             return true;
                         }
@@ -146,8 +153,11 @@ public class RootRingerService extends RootService {
                     new File("/data/user/0"), ownPkg, deadlineMs, scannedCounter);
             freedCacheBytes += cleanAppCachesInRoot(
                     new File("/data/user_de/0"), ownPkg, deadlineMs, scannedCounter);
-            freedCacheBytes += cleanAppCachesInRoot(
-                    new File("/sdcard/Android/data"), ownPkg, deadlineMs, scannedCounter);
+            File extDataDir = new File("/data/media/0/Android/data");
+            if (!extDataDir.isDirectory()) {
+                extDataDir = new File("/sdcard/Android/data");
+            }
+            freedCacheBytes += cleanAppCachesInRoot(extDataDir, ownPkg, deadlineMs, scannedCounter);
             if (SystemClock.elapsedRealtime() < deadlineMs) {
                 freedCacheBytes += deleteChildrenSafe(
                         new File("/data/tombstones"), deadlineMs, scannedCounter, 0);
@@ -213,7 +223,14 @@ public class RootRingerService extends RootService {
                     if (!isSoc) continue;
                     int raw = readIntFile(new File(z, "temp"), Integer.MIN_VALUE);
                     if (raw == Integer.MIN_VALUE) continue;
-                    float degC = raw > 1000 ? raw / 1000f : (float) raw;
+                    float degC;
+                    if (raw > 1000) {
+                        degC = raw / 1000f;
+                    } else if (raw > 150) {
+                        degC = raw / 10f;
+                    } else {
+                        degC = (float) raw;
+                    }
                     if (degC > 10f && degC < 120f) {
                         if (Float.isNaN(bestSocTempC) || degC > bestSocTempC) {
                             bestSocTempC = degC;
@@ -354,9 +371,15 @@ public class RootRingerService extends RootService {
                 scannedCounter[0]++;
                 String n = child.getName();
                 if (".nomedia".equals(n)) continue;
+                try {
+                    if (Files.isSymbolicLink(child.toPath())) continue;
+                } catch (Throwable ignored) {
+                    continue;
+                }
                 if (child.isDirectory()) {
                     freed += deleteChildrenSafe(child, deadlineMs, scannedCounter, depth + 1);
-                    if (child.list() != null && child.list().length == 0) {
+                    String[] remaining = child.list();
+                    if (remaining != null && remaining.length == 0) {
                         child.delete();
                     }
                 } else if (child.lastModified() <= cutoff) {

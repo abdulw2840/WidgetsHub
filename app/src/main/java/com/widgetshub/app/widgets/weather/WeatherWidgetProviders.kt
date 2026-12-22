@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.animation.OvershootInterpolator
 import android.widget.RemoteViews
 import android.widget.Toast
 import com.widgetshub.app.R
@@ -59,7 +58,7 @@ abstract class BaseWeatherWidgetProvider(
             val options = appWidgetManager.getAppWidgetOptions(id)
             appWidgetManager.updateAppWidget(
                 id,
-                WeatherWidgetUpdater.buildRemoteViews(context, id, isSquare, themeStyle, options),
+                WeatherWidgetUpdater.buildResponsiveViews(context, id, isSquare, themeStyle, options),
             )
         }
         val pendingResult = goAsync()
@@ -81,7 +80,7 @@ abstract class BaseWeatherWidgetProvider(
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         appWidgetManager.updateAppWidget(
             appWidgetId,
-            WeatherWidgetUpdater.buildRemoteViews(context, appWidgetId, isSquare, themeStyle, newOptions),
+            WeatherWidgetUpdater.buildResponsiveViews(context, appWidgetId, isSquare, themeStyle, newOptions),
         )
     }
 
@@ -92,6 +91,7 @@ abstract class BaseWeatherWidgetProvider(
 
 object WeatherWidgetUpdater {
     const val ACTION_REFRESH_WEATHER = "com.widgetshub.app.action.REFRESH_WEATHER_WIDGET"
+    const val EXTRA_WIDGET_ID = "extra_widget_id"
 
     private data class ProviderSpec(
         val cls: Class<out AppWidgetProvider>,
@@ -111,7 +111,6 @@ object WeatherWidgetUpdater {
     )
 
     private val refreshingFlag = AtomicBoolean(false)
-    private val settleOvershoot = OvershootInterpolator(1.1f)
 
     fun hasAnyActiveWidgets(context: Context): Boolean {
         val app = context.applicationContext
@@ -125,26 +124,36 @@ object WeatherWidgetUpdater {
         context: Context,
         forceFetch: Boolean,
         showToastFeedback: Boolean = false,
+        targetWidgetId: Int? = null,
     ) {
         val app = context.applicationContext
         val city = WidgetPrefs.getWeatherCity(app)
-        WidgetRenderExecutor.runRender {
-            renderAllCached(app, isRefreshing = false)
+        if (city.isEmpty()) {
+            WidgetRenderExecutor.runRender {
+                renderAllCached(app, isRefreshing = false)
+            }
+            return
         }
-        if (city.isEmpty()) return
 
         val interval = WidgetPrefs.getWeatherRefreshMinutes(app)
         val cachedTemp = WidgetPrefs.getCachedTemp(app)
-        if (!forceFetch && interval <= 0 && cachedTemp.isNotEmpty()) return
+        if (!forceFetch && interval <= 0 && cachedTemp.isNotEmpty()) {
+            WidgetRenderExecutor.runRender {
+                renderAllCached(app, isRefreshing = false)
+            }
+            return
+        }
 
+        // Guard before rendering so concurrent triggers never stomp on an active refresh animation.
         if (!refreshingFlag.compareAndSet(false, true)) return
 
         var success = false
         try {
             val useFahrenheit = WidgetPrefs.isWeatherFahrenheit(app)
+            val fetchTimeoutMs = if (showToastFeedback) 6_500L else 9_000L
             val result = coroutineScope {
                 val fetchDeferred = async(Dispatchers.IO) {
-                    withTimeoutOrNull(9000L) {
+                    withTimeoutOrNull(fetchTimeoutMs) {
                         OpenMeteoClient.fetchWeather(city, useFahrenheit)
                     }
                 }
@@ -152,13 +161,13 @@ object WeatherWidgetUpdater {
                 if (showToastFeedback) {
                     WidgetAnimators.animateWhileDeferred(
                         deferred = fetchDeferred,
-                        maxWaitMs = 9000L,
+                        maxWaitMs = fetchTimeoutMs,
                         minVisualMs = 300L,
-                        frameIntervalMs = 42L,
-                    ) { elapsedMs, step ->
-                        val angle = ((elapsedMs * 0.55f) % 360f)
-                        val animPhase = ((elapsedMs % 480L) / 480f)
-                        val scale = if (step == 0) 0.962f else 1f
+                        frameIntervalMs = 48L,
+                    ) { elapsedMs, _ ->
+                        val angle = ((elapsedMs * 0.50f) % 360f)
+                        val animPhase = ((elapsedMs % 520L) / 520f)
+                        val scale = WidgetAnimators.tactilePressScale(elapsedMs, durationMs = 200L, depth = 0.026f)
                         WidgetRenderExecutor.runRender {
                             renderAllCached(
                                 context = app,
@@ -166,7 +175,7 @@ object WeatherWidgetUpdater {
                                 animT = animPhase,
                                 refreshAngle = angle,
                                 pressScale = scale,
-                                maxDimPx = 680,
+                                onlyWidgetId = targetWidgetId,
                             )
                         }
                     }
@@ -204,18 +213,18 @@ object WeatherWidgetUpdater {
         if (showToastFeedback && success) {
             WidgetHaptics.complete(app)
             WidgetAnimators.animateTimeline(
-                durationMs = 300L,
-                frameIntervalMs = 38L,
-                interpolator = settleOvershoot,
-            ) { rawT, _ ->
+                durationMs = 280L,
+                frameIntervalMs = 44L,
+                interpolator = WidgetAnimators.EMPHASIZED_DECEL,
+            ) { rawT, easedT ->
                 WidgetRenderExecutor.runRender {
                     renderAllCached(
                         context = app,
                         isRefreshing = false,
-                        animT = rawT,
+                        animT = easedT.coerceIn(0f, 1f),
                         refreshAngle = 0f,
                         pressScale = 1f,
-                        maxDimPx = if (rawT < 1f) 680 else 960,
+                        onlyWidgetId = if (rawT < 1f) targetWidgetId else null,
                     )
                 }
             }
@@ -241,16 +250,18 @@ object WeatherWidgetUpdater {
         refreshAngle: Float = 0f,
         pressScale: Float = 1f,
         maxDimPx: Int = 960,
+        onlyWidgetId: Int? = null,
     ) {
         val app = context.applicationContext
         val manager = AppWidgetManager.getInstance(app) ?: return
         ALL_PROVIDERS.forEach { spec ->
             val ids = manager.getAppWidgetIds(ComponentName(app, spec.cls))
             ids.forEach { id ->
+                if (onlyWidgetId != null && id != onlyWidgetId) return@forEach
                 val options = manager.getAppWidgetOptions(id)
                 manager.updateAppWidget(
                     id,
-                    buildRemoteViews(
+                    buildResponsiveViews(
                         context = app,
                         widgetId = id,
                         isSquare = spec.isSquare,
@@ -267,7 +278,7 @@ object WeatherWidgetUpdater {
         }
     }
 
-    fun buildRemoteViews(
+    fun buildResponsiveViews(
         context: Context,
         widgetId: Int,
         isSquare: Boolean,
@@ -278,15 +289,12 @@ object WeatherWidgetUpdater {
         refreshAngle: Float = 0f,
         pressScale: Float = 1f,
         maxDimPx: Int = 960,
-    ): RemoteViews {
+    ): RemoteViews = WidgetSizeUtils.buildResponsiveRemoteViews(
+        options = options,
+        defaultWidthDp = if (isSquare) 168f else 156f,
+        defaultHeightDp = if (isSquare) 168f else 58f,
+    ) { boxW, boxH ->
         val citySet = WidgetPrefs.getWeatherCity(context).isNotEmpty()
-        val (boxW, boxH) = WidgetSizeUtils.resolveBoxDp(
-            context = context,
-            options = options,
-            defaultWidthDp = if (isSquare) 168f else 156f,
-            defaultHeightDp = if (isSquare) 168f else 58f,
-        )
-
         val configPi = PendingIntent.getActivity(
             context,
             widgetId + 700,
@@ -301,11 +309,12 @@ object WeatherWidgetUpdater {
             widgetId + 800,
             Intent(context, WeatherActionReceiver::class.java).apply {
                 action = ACTION_REFRESH_WEATHER
+                putExtra(EXTRA_WIDGET_ID, widgetId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        return if (isSquare) {
+        if (isSquare) {
             val bitmap = WeatherSquareRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
