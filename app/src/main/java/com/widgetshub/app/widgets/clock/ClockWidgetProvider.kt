@@ -279,7 +279,12 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         )
                         tp.color = secondaryColor
                         val dFm = tp.fontMetrics
-                        canvas.drawText(dateText, w - padH, h / 2f - (dFm.ascent + dFm.descent) / 2f, tp)
+                        canvas.drawText(
+                            WidgetCanvasUtils.fitTextWithEllipsis(dateText, tp, rightW),
+                            w - padH,
+                            h / 2f - (dFm.ascent + dFm.descent) / 2f,
+                            tp,
+                        )
                     }
                 }
 
@@ -358,8 +363,15 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 }
             }
 
+            val touchPadPx = if (hasBackdrop) (4f * context.resources.displayMetrics.density).toInt() else 0
             views.setImageViewBitmap(R.id.clock_canvas_image, bmp)
-            views.setOnClickPendingIntent(R.id.clock_widget_root, pendingIntent)
+            views.setViewPadding(R.id.clock_touch_overlay, touchPadPx, touchPadPx, touchPadPx, touchPadPx)
+            views.setInt(
+                R.id.clock_touch_overlay,
+                "setBackgroundResource",
+                if (isWideStrip && boxH < 78f) R.drawable.widget_pill_ripple else R.drawable.widget_card_ripple,
+            )
+            views.setOnClickPendingIntent(R.id.clock_touch_overlay, pendingIntent)
             return views
         }
     }

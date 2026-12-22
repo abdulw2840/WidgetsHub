@@ -2,8 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/clock_widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_card_ripple">
+    android:layout_height="match_parent">
 
     <ImageView
         android:id="@+id/clock_canvas_image"
@@ -11,5 +10,14 @@
         android:layout_height="match_parent"
         android:contentDescription="@null"
         android:scaleType="fitCenter" />
+
+    <FrameLayout
+        android:id="@+id/clock_touch_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_card_ripple"
+        android:clickable="true"
+        android:contentDescription="@string/clock_widget_label"
+        android:focusable="true" />
 
 </FrameLayout>

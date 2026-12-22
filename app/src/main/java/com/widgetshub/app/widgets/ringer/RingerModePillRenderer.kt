@@ -180,10 +180,11 @@ object RingerModePillRenderer {
         }
 
         val invScale = 1f / bounds.scaleDown
-        val leftPad = (pillRect.left * invScale).roundToInt().coerceAtLeast(0)
-        val topPad = (pillRect.top * invScale).roundToInt().coerceAtLeast(0)
-        val rightPad = ((bmpW - pillRect.right) * invScale).roundToInt().coerceAtLeast(0)
-        val bottomPad = ((bmpH - pillRect.bottom) * invScale).roundToInt().coerceAtLeast(0)
+        val rippleInset = slotPadding * 0.8f
+        val leftPad = ((pillRect.left + rippleInset) * invScale).roundToInt().coerceAtLeast(0)
+        val topPad = ((pillRect.top + rippleInset) * invScale).roundToInt().coerceAtLeast(0)
+        val rightPad = ((bmpW - (pillRect.right - rippleInset)) * invScale).roundToInt().coerceAtLeast(0)
+        val bottomPad = ((bmpH - (pillRect.bottom - rippleInset)) * invScale).roundToInt().coerceAtLeast(0)
 
         return RenderedPill(
             bitmap = bitmap,

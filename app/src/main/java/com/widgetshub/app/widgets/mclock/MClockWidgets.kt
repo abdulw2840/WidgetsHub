@@ -49,13 +49,13 @@ fun mclockFace(c: Context, w: Float, h: Float, on: (String) -> Boolean): RemoteV
         v.setCharSequence(view, "setFormat24Hour", f24)
     }
     val label = 0.072f
-    // Small faces drop secondary labels so they stay readable
-    text(R.id.mclk_day, on("day") && s >= 100, label, "EEE")
-    text(R.id.mclk_date, on("date") && s >= 100, label, "d MMM")
-    text(R.id.mclk_zone, on("zone") && s >= 115, 0.068f, "zzz")
+    // Small faces drop secondary labels so they stay readable without crowding the center pin
+    text(R.id.mclk_day, on("day") && s >= 110, label, "EEE")
+    text(R.id.mclk_date, on("date") && s >= 110, label, "d MMM")
+    text(R.id.mclk_zone, on("zone") && s >= 125, 0.068f, "zzz")
     text(R.id.mclk_ampm, on("ampm") && !DateFormat.is24HourFormat(c), label, "a", "")
 
-    val inset = (s * 0.22f * d).toInt()
+    val inset = (s * (if (s < 120f) 0.19f else 0.22f) * d).toInt()
     v.setViewPadding(R.id.mclk_top, 0, inset, 0, 0)
     v.setViewPadding(R.id.mclk_bottom, 0, 0, 0, inset)
     if (Build.VERSION.SDK_INT >= 31) {

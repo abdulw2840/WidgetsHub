@@ -276,12 +276,18 @@ object WeatherSquareRenderer {
         )
 
         val heroTextMaxW =
-            (heroIconCx - heroIconSize * 0.58f - (cardRect.left + innerPad)).coerceAtLeast(40f * d)
+            (heroIconCx - heroIconSize * 0.58f - (cardRect.left + innerPad)).coerceAtLeast(36f * d)
         val cleanTemp = tempText.removeSuffix("C").removeSuffix("F")
         val tempPaint = scratch.textPaint
         tempPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         tempPaint.textAlign = Paint.Align.LEFT
-        tempPaint.textSize = (heroH * 0.44f).coerceIn(22f * d, 38f * d)
+        tempPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
+            cleanTemp,
+            tempPaint,
+            heroTextMaxW,
+            (heroH * 0.44f).coerceIn(18f * d, 38f * d),
+            14f * d,
+        )
         tempPaint.color = primaryTextColor
         WidgetCanvasUtils.applyReadableTextStyle(tempPaint, surface, d)
         val tempFm = tempPaint.fontMetrics
@@ -290,7 +296,7 @@ object WeatherSquareRenderer {
         val condPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_MEDIUM
             textAlign = Paint.Align.LEFT
-            textSize = (heroH * 0.20f).coerceIn(11f * d, 15f * d)
+            textSize = (heroH * 0.20f).coerceIn(9.5f * d, 15f * d)
             color = primaryTextColor
         }
         WidgetCanvasUtils.applyReadableTextStyle(condPaint, surface, d)
@@ -300,25 +306,31 @@ object WeatherSquareRenderer {
         val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_REGULAR
             textAlign = Paint.Align.LEFT
-            textSize = (heroH * 0.17f).coerceIn(10f * d, 12.5f * d)
+            textSize = (heroH * 0.17f).coerceIn(8.5f * d, 12.5f * d)
             color = secondaryTextColor
         }
         WidgetCanvasUtils.applyReadableTextStyle(metaPaint, surface, d)
-        val metaString = buildMetaSummary(hasCity, highTemp, lowTemp, humidity, feelsLike)
+        val rawMeta = buildMetaSummary(hasCity, highTemp, lowTemp, humidity, feelsLike)
         val metaFm = metaPaint.fontMetrics
-        val metaLineH = if (metaString.isNotEmpty()) metaFm.descent - metaFm.ascent else 0f
+        val showMeta = rawMeta.isNotEmpty() && (tempLineH + condLineH + (metaFm.descent - metaFm.ascent)) <= heroH + 2f * d
+        val metaLineH = if (showMeta) metaFm.descent - metaFm.ascent else 0f
         val blockH = tempLineH + condLineH + metaLineH
         val blockTop = (heroCy - blockH / 2f).coerceAtLeast(heroTop)
 
-        canvas.drawText(cleanTemp, cardRect.left + innerPad, blockTop - tempFm.ascent, tempPaint)
+        canvas.drawText(
+            WidgetCanvasUtils.fitTextWithEllipsis(cleanTemp, tempPaint, heroTextMaxW),
+            cardRect.left + innerPad,
+            blockTop - tempFm.ascent,
+            tempPaint,
+        )
         val fittedCond = WidgetCanvasUtils.fitTextWithEllipsis(
             if (isRefreshing) context.getString(R.string.weather_widget_updating) else conditionLabel,
             condPaint,
             heroTextMaxW,
         )
         canvas.drawText(fittedCond, cardRect.left + innerPad, blockTop + tempLineH - condFm.ascent, condPaint)
-        if (metaString.isNotEmpty()) {
-            val fittedMeta = WidgetCanvasUtils.fitTextWithEllipsis(metaString, metaPaint, heroTextMaxW)
+        if (showMeta) {
+            val fittedMeta = WidgetCanvasUtils.fitTextWithEllipsis(rawMeta, metaPaint, heroTextMaxW)
             canvas.drawText(
                 fittedMeta,
                 cardRect.left + innerPad,
@@ -406,32 +418,67 @@ object WeatherSquareRenderer {
         val cols = min(days.size, maxCols)
         val colW = rect.width() / cols
 
+        val maxColTextW = (colW - 4f * density).coerceAtLeast(16f * density)
         val forecastDayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_MEDIUM
             textAlign = Paint.Align.CENTER
-            textSize = (rect.height() * 0.21f).coerceIn(9f * density, 11.5f * density)
+            textSize = (rect.height() * 0.21f).coerceIn(7.8f * density, 11.5f * density)
             color = secondaryText
         }
         WidgetCanvasUtils.applyReadableTextStyle(forecastDayPaint, surface, density)
         val forecastTempPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
             textAlign = Paint.Align.CENTER
-            textSize = (rect.height() * 0.23f).coerceIn(9.5f * density, 12.5f * density)
+            textSize = (rect.height() * 0.23f).coerceIn(8f * density, 12.5f * density)
             color = primaryText
         }
         WidgetCanvasUtils.applyReadableTextStyle(forecastTempPaint, surface, density)
 
-        val dayFm = forecastDayPaint.fontMetrics
-        val tempFm = forecastTempPaint.fontMetrics
+        val prefDaySz = forecastDayPaint.textSize
+        val prefTempSz = forecastTempPaint.textSize
+        val topPad = (rect.height() * 0.08f).coerceIn(3f * density, 4.5f * density)
+        val botPad = topPad
 
         for (i in 0 until cols) {
             val day = days[i]
             val cx = rect.left + colW * (i + 0.5f)
-            val topY = rect.top + 4f * density
-            canvas.drawText(day.dayLabel, cx, topY - dayFm.ascent, forecastDayPaint)
+            forecastDayPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
+                day.dayLabel,
+                forecastDayPaint,
+                maxColTextW,
+                prefDaySz,
+                6.8f * density,
+            )
+            val dayFm = forecastDayPaint.fontMetrics
+            val dayBottom = rect.top + topPad + (dayFm.descent - dayFm.ascent)
+            canvas.drawText(
+                WidgetCanvasUtils.fitTextWithEllipsis(day.dayLabel, forecastDayPaint, maxColTextW),
+                cx,
+                rect.top + topPad - dayFm.ascent,
+                forecastDayPaint,
+            )
 
-            val iconCy = rect.centerY() + 1f * density
-            val iconR = (rect.height() * 0.145f).coerceIn(5.5f * density, 8.5f * density)
+            val tempLine = "${day.highTemp}/${day.lowTemp}"
+            forecastTempPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
+                tempLine,
+                forecastTempPaint,
+                maxColTextW,
+                prefTempSz,
+                6.8f * density,
+            )
+            val tempFm = forecastTempPaint.fontMetrics
+            val tempBaseY = rect.bottom - botPad - tempFm.descent
+            val tempTop = tempBaseY + tempFm.ascent
+            canvas.drawText(
+                WidgetCanvasUtils.fitTextWithEllipsis(tempLine, forecastTempPaint, maxColTextW),
+                cx,
+                tempBaseY,
+                forecastTempPaint,
+            )
+
+            val midAvailH = (tempTop - dayBottom - 2f * density).coerceAtLeast(8f * density)
+            val iconCy = (dayBottom + tempTop) / 2f
+            val iconR = (midAvailH * 0.44f).coerceIn(4.5f * density, 8.5f * density)
             WeatherCanvasRenderer.drawWeatherGlyph(
                 canvas = canvas,
                 cx = cx,
@@ -450,10 +497,6 @@ object WeatherSquareRenderer {
                 shapePath = shapePath,
                 forceLightOnDarkBg = forceLightOnDarkBg,
             )
-
-            val tempLine = "${day.highTemp}/${day.lowTemp}"
-            val tempBaseY = rect.bottom - 4f * density - tempFm.descent
-            canvas.drawText(tempLine, cx, tempBaseY, forecastTempPaint)
         }
     }
 

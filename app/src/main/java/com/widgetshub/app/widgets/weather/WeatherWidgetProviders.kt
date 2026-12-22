@@ -327,15 +327,17 @@ object WeatherWidgetUpdater {
                 pressScale = pressScale,
                 maxDimPx = maxDimPx,
             )
+            val padPx = (4f * context.resources.displayMetrics.density).toInt()
             RemoteViews(context.packageName, R.layout.weather_square_canvas_widget).apply {
                 setImageViewBitmap(R.id.weather_canvas_image, bitmap)
+                setViewPadding(R.id.weather_touch_overlay, padPx, padPx, padPx, padPx)
                 setOnClickPendingIntent(R.id.btn_weather_city, configPi)
                 val bodyPi = if (citySet) refreshPi else configPi
                 setOnClickPendingIntent(R.id.btn_weather_refresh_top, bodyPi)
                 setOnClickPendingIntent(R.id.btn_weather_body, bodyPi)
             }
         } else {
-            val bitmap = WeatherPillRenderer.render(
+            val rendered = WeatherPillRenderer.renderWithBounds(
                 context = context,
                 themeStyle = themeStyle,
                 widgetId = widgetId,
@@ -348,8 +350,15 @@ object WeatherWidgetUpdater {
                 maxDimPx = maxDimPx,
             )
             RemoteViews(context.packageName, R.layout.weather_pill_canvas_widget).apply {
-                setImageViewBitmap(R.id.weather_canvas_image, bitmap)
-                setOnClickPendingIntent(R.id.weather_canvas_root, if (citySet) refreshPi else configPi)
+                setImageViewBitmap(R.id.weather_canvas_image, rendered.bitmap)
+                setViewPadding(
+                    R.id.weather_touch_overlay,
+                    rendered.padLeftPx,
+                    rendered.padTopPx,
+                    rendered.padRightPx,
+                    rendered.padBottomPx,
+                )
+                setOnClickPendingIntent(R.id.weather_touch_overlay, if (citySet) refreshPi else configPi)
             }
         }
     }

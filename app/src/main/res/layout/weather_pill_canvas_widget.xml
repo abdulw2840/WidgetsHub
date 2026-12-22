@@ -11,4 +11,13 @@
         android:contentDescription="@string/weather_widget_label"
         android:scaleType="fitCenter" />
 
+    <FrameLayout
+        android:id="@+id/weather_touch_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_pill_ripple"
+        android:clickable="true"
+        android:contentDescription="@string/weather_widget_label"
+        android:focusable="true" />
+
 </FrameLayout>

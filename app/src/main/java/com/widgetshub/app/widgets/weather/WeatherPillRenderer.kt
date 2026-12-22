@@ -11,12 +11,21 @@ import com.widgetshub.app.widgets.WidgetCanvasUtils
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Renders the 2x1 Weather Pill widget onto an ARGB_8888 Bitmap matching Lawnchair experimental's
  * WeatherPillView across Color, Monochrome, and Material You variants with refresh motion.
  */
 object WeatherPillRenderer {
+
+    data class RenderedWeather(
+        val bitmap: Bitmap,
+        val padLeftPx: Int,
+        val padTopPx: Int,
+        val padRightPx: Int,
+        val padBottomPx: Int,
+    )
 
     fun render(
         context: Context,
@@ -29,7 +38,31 @@ object WeatherPillRenderer {
         refreshSweep: Float = 0f,
         pressScale: Float = 1f,
         maxDimPx: Int = 960,
-    ): Bitmap {
+    ): Bitmap = renderWithBounds(
+        context = context,
+        themeStyle = themeStyle,
+        widgetId = widgetId,
+        boxWidthDp = boxWidthDp,
+        boxHeightDp = boxHeightDp,
+        isRefreshing = isRefreshing,
+        animT = animT,
+        refreshSweep = refreshSweep,
+        pressScale = pressScale,
+        maxDimPx = maxDimPx,
+    ).bitmap
+
+    fun renderWithBounds(
+        context: Context,
+        themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
+        boxWidthDp: Float,
+        boxHeightDp: Float,
+        isRefreshing: Boolean = false,
+        animT: Float = 1f,
+        refreshSweep: Float = 0f,
+        pressScale: Float = 1f,
+        maxDimPx: Int = 960,
+    ): RenderedWeather {
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
             boxWidthDp = boxWidthDp,
@@ -98,16 +131,33 @@ object WeatherPillRenderer {
         }
         WidgetCanvasUtils.applyReadableTextStyle(conditionPaint, surface, d)
 
-        val maxContentWidth = (pillRect.width() - innerPad * 2f)
-            .coerceAtLeast(iconSize + iconTextGap + 24f * d)
-        val textMaxWidth = (maxContentWidth - iconSize - iconTextGap).coerceAtLeast(24f * d)
+        val spinnerReserve = if (isRefreshing) 12f * d else 0f
+        val maxContentWidth = (pillRect.width() - innerPad * 2f - spinnerReserve)
+            .coerceAtLeast(iconSize + iconTextGap + 20f * d)
+        val textMaxWidth = (maxContentWidth - iconSize - iconTextGap).coerceAtLeast(20f * d)
+        tempPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
+            tempText,
+            tempPaint,
+            textMaxWidth,
+            pillH * 0.30f,
+            pillH * 0.19f,
+        )
+        conditionPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
+            conditionText,
+            conditionPaint,
+            textMaxWidth,
+            pillH * 0.21f,
+            pillH * 0.15f,
+        )
+        val fittedTemp = WidgetCanvasUtils.fitTextWithEllipsis(tempText, tempPaint, textMaxWidth)
         val fittedCondition = WidgetCanvasUtils.fitTextWithEllipsis(conditionText, conditionPaint, textMaxWidth)
         val textBlockWidth = min(
             textMaxWidth,
-            maxOf(tempPaint.measureText(tempText), conditionPaint.measureText(fittedCondition)),
+            maxOf(tempPaint.measureText(fittedTemp), conditionPaint.measureText(fittedCondition)),
         )
         val contentWidth = iconSize + iconTextGap + textBlockWidth
-        val contentLeft = pillRect.centerX() - contentWidth / 2f
+        val contentLeft = (pillRect.centerX() - contentWidth / 2f - spinnerReserve * 0.35f)
+            .coerceAtLeast(pillRect.left + innerPad * 0.8f)
         val iconCx = contentLeft + iconSize / 2f
         val textStart = contentLeft + iconSize + iconTextGap
 
@@ -140,7 +190,7 @@ object WeatherPillRenderer {
         val totalTextH = tempH + condH + lineGap
         val textTop = cy - totalTextH / 2f
 
-        canvas.drawText(tempText, textStart, textTop - tempFm.ascent, tempPaint)
+        canvas.drawText(fittedTemp, textStart, textTop - tempFm.ascent, tempPaint)
         canvas.drawText(fittedCondition, textStart, textTop + tempH + lineGap - condFm.ascent, conditionPaint)
 
         if (isRefreshing) {
@@ -154,7 +204,15 @@ object WeatherPillRenderer {
             canvas.drawArc(scratch.rectB, refreshSweep, 240f, false, scratch.strokePaint)
         }
 
+        val invScale = 1f / bounds.scaleDown
+        val out = RenderedWeather(
+            bitmap = bitmap,
+            padLeftPx = (pillRect.left * invScale).roundToInt().coerceAtLeast(0),
+            padTopPx = (pillRect.top * invScale).roundToInt().coerceAtLeast(0),
+            padRightPx = ((bounds.widthPx - pillRect.right) * invScale).roundToInt().coerceAtLeast(0),
+            padBottomPx = ((bounds.heightPx - pillRect.bottom) * invScale).roundToInt().coerceAtLeast(0),
+        )
         canvas.restore()
-        return bitmap
+        return out
     }
 }

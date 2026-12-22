@@ -121,7 +121,7 @@ abstract class BaseBoostWidgetProvider(
             defaultWidthDp = 156f,
             defaultHeightDp = 58f,
         ) { boxW, boxH ->
-            val bitmap = BoostRenderer.render(
+            val rendered = BoostRenderer.renderWithBounds(
                 context = context,
                 themeStyle = themeStyle,
                 widgetId = widgetId,
@@ -165,8 +165,20 @@ abstract class BaseBoostWidgetProvider(
             }
 
             RemoteViews(context.packageName, R.layout.boost_canvas_widget).apply {
-                setImageViewBitmap(R.id.boost_canvas_image, bitmap)
-                setOnClickPendingIntent(R.id.boost_canvas_root, clickPi)
+                setImageViewBitmap(R.id.boost_canvas_image, rendered.bitmap)
+                setViewPadding(
+                    R.id.boost_touch_overlay,
+                    rendered.padLeftPx,
+                    rendered.padTopPx,
+                    rendered.padRightPx,
+                    rendered.padBottomPx,
+                )
+                setInt(
+                    R.id.boost_touch_overlay,
+                    "setBackgroundResource",
+                    rendered.rippleResId,
+                )
+                setOnClickPendingIntent(R.id.boost_touch_overlay, clickPi)
             }
         }
     }

@@ -28,6 +28,15 @@ import kotlin.math.sin
  */
 object BoostRenderer {
 
+    data class RenderedBoost(
+        val bitmap: Bitmap,
+        val rippleResId: Int,
+        val padLeftPx: Int,
+        val padTopPx: Int,
+        val padRightPx: Int,
+        val padBottomPx: Int,
+    )
+
     fun render(
         context: Context,
         themeStyle: WidgetThemeStyle,
@@ -42,12 +51,42 @@ object BoostRenderer {
         pressScale: Float = 1f,
         headlineOverride: String? = null,
         maxDimPx: Int = 960,
-    ): Bitmap {
+    ): Bitmap = renderWithBounds(
+        context = context,
+        themeStyle = themeStyle,
+        widgetId = widgetId,
+        boxWidthDp = boxWidthDp,
+        boxHeightDp = boxHeightDp,
+        displayPct = displayPct,
+        isCleaning = isCleaning,
+        sweepAngle = sweepAngle,
+        sweepPhaseRad = sweepPhaseRad,
+        haloProgress = haloProgress,
+        pressScale = pressScale,
+        headlineOverride = headlineOverride,
+        maxDimPx = maxDimPx,
+    ).bitmap
+
+    fun renderWithBounds(
+        context: Context,
+        themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
+        boxWidthDp: Float,
+        boxHeightDp: Float,
+        displayPct: Int? = null,
+        isCleaning: Boolean = false,
+        sweepAngle: Float = 0f,
+        sweepPhaseRad: Float = 0f,
+        haloProgress: Float = 1f,
+        pressScale: Float = 1f,
+        headlineOverride: String? = null,
+        maxDimPx: Int = 960,
+    ): RenderedBoost {
         val mem = BoostController.readMemory(context)
         val pct = (displayPct ?: mem.usedPct).coerceIn(1, 99)
         val shapePref = WidgetPrefs.getBoostShape(context, widgetId)
         val isCircle = shapePref == WidgetPrefs.BOOST_SHAPE_CIRCLE
-        val isSquare = !isCircle && boxHeightDp >= 96f
+        val isSquare = !isCircle && boxHeightDp >= 96f && boxWidthDp < boxHeightDp * 1.45f
 
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
@@ -99,90 +138,126 @@ object BoostRenderer {
             else -> Color.WHITE
         }
 
+        val touchRect = RectF(0f, 0f, w, h)
         when {
-            palette != null -> renderMaterialYou(
-                context = context,
-                canvas = canvas,
-                w = w,
-                h = h,
-                d = d,
-                pct = pct,
-                isCircle = isCircle,
-                isSquare = isSquare,
-                showStatusHeadline = isCleaning || celebrationActive || headlineOverride != null,
-                mem = mem,
-                titleText = titleText,
-                subtitleText = subtitleText,
-                isCleaning = isCleaning,
-                sweepAngle = sweepAngle,
-                sweepPhaseRad = sweepPhaseRad,
-                haloProgress = haloProgress,
-                pressScale = pressScale,
-                surface = surface,
-                palette = palette,
-                scratch = scratch,
-            )
+            palette != null -> {
+                if (isCircle) {
+                    val diam = (min(w, h) - 14f * d).coerceAtLeast(36f * d)
+                    val r = diam / 2f
+                    touchRect.set(w / 2f - r, h / 2f - r, w / 2f + r, h / 2f + r)
+                } else if (isSquare) {
+                    touchRect.set(7f * d, 7f * d, w - 7f * d, h - 7f * d)
+                } else {
+                    WidgetCanvasUtils.computePillRect(w, h, d, 5f * d, 4f * d, 53f, 3.16f, 2.50f, touchRect)
+                }
+                renderMaterialYou(
+                    context = context,
+                    canvas = canvas,
+                    w = w,
+                    h = h,
+                    d = d,
+                    pct = pct,
+                    isCircle = isCircle,
+                    isSquare = isSquare,
+                    showStatusHeadline = isCleaning || celebrationActive || headlineOverride != null,
+                    mem = mem,
+                    titleText = titleText,
+                    subtitleText = subtitleText,
+                    isCleaning = isCleaning,
+                    sweepAngle = sweepAngle,
+                    sweepPhaseRad = sweepPhaseRad,
+                    haloProgress = haloProgress,
+                    pressScale = pressScale,
+                    surface = surface,
+                    palette = palette,
+                    scratch = scratch,
+                )
+            }
 
-            isCircle -> renderCircle(
-                canvas = canvas,
-                w = w,
-                h = h,
-                d = d,
-                pct = pct,
-                showStatusHeadline = isCleaning || celebrationActive || headlineOverride != null,
-                titleText = titleText,
-                subtitleText = subtitleText,
-                isCleaning = isCleaning,
-                sweepAngle = sweepAngle,
-                sweepPhaseRad = sweepPhaseRad,
-                haloProgress = haloProgress,
-                pressScale = pressScale,
-                surface = surface,
-                accentColor = accentColor,
-                scratch = scratch,
-            )
+            isCircle -> {
+                val diam = (min(w, h) - 14f * d).coerceAtLeast(36f * d)
+                val r = diam / 2f
+                touchRect.set(w / 2f - r, h / 2f - r, w / 2f + r, h / 2f + r)
+                renderCircle(
+                    canvas = canvas,
+                    w = w,
+                    h = h,
+                    d = d,
+                    pct = pct,
+                    showStatusHeadline = isCleaning || celebrationActive || headlineOverride != null,
+                    titleText = titleText,
+                    subtitleText = subtitleText,
+                    isCleaning = isCleaning,
+                    sweepAngle = sweepAngle,
+                    sweepPhaseRad = sweepPhaseRad,
+                    haloProgress = haloProgress,
+                    pressScale = pressScale,
+                    surface = surface,
+                    accentColor = accentColor,
+                    scratch = scratch,
+                )
+            }
 
-            isSquare -> renderSquareCard(
-                context = context,
-                canvas = canvas,
-                w = w,
-                h = h,
-                d = d,
-                pct = pct,
-                mem = mem,
-                titleText = titleText,
-                isCleaning = isCleaning,
-                sweepAngle = sweepAngle,
-                sweepPhaseRad = sweepPhaseRad,
-                haloProgress = haloProgress,
-                pressScale = pressScale,
-                surface = surface,
-                accentColor = accentColor,
-                orbGlyphColor = orbGlyphColor,
-                scratch = scratch,
-            )
+            isSquare -> {
+                touchRect.set(7f * d, 7f * d, w - 7f * d, h - 7f * d)
+                renderSquareCard(
+                    context = context,
+                    canvas = canvas,
+                    w = w,
+                    h = h,
+                    d = d,
+                    pct = pct,
+                    mem = mem,
+                    titleText = titleText,
+                    isCleaning = isCleaning,
+                    sweepAngle = sweepAngle,
+                    sweepPhaseRad = sweepPhaseRad,
+                    haloProgress = haloProgress,
+                    pressScale = pressScale,
+                    surface = surface,
+                    accentColor = accentColor,
+                    orbGlyphColor = orbGlyphColor,
+                    scratch = scratch,
+                )
+            }
 
-            else -> renderPill(
-                canvas = canvas,
-                w = w,
-                h = h,
-                d = d,
-                pct = pct,
-                titleText = titleText,
-                subtitleText = subtitleText,
-                isCleaning = isCleaning,
-                sweepAngle = sweepAngle,
-                sweepPhaseRad = sweepPhaseRad,
-                haloProgress = haloProgress,
-                pressScale = pressScale,
-                surface = surface,
-                accentColor = accentColor,
-                orbGlyphColor = orbGlyphColor,
-                scratch = scratch,
-            )
+            else -> {
+                WidgetCanvasUtils.computePillRect(w, h, d, 5f * d, 4f * d, 53f, 3.16f, 2.50f, touchRect)
+                renderPill(
+                    canvas = canvas,
+                    w = w,
+                    h = h,
+                    d = d,
+                    pct = pct,
+                    titleText = titleText,
+                    subtitleText = subtitleText,
+                    isCleaning = isCleaning,
+                    sweepAngle = sweepAngle,
+                    sweepPhaseRad = sweepPhaseRad,
+                    haloProgress = haloProgress,
+                    pressScale = pressScale,
+                    surface = surface,
+                    accentColor = accentColor,
+                    orbGlyphColor = orbGlyphColor,
+                    scratch = scratch,
+                )
+            }
         }
 
-        return bitmap
+        val invScale = 1f / bounds.scaleDown
+        val rippleResId = when {
+            isCircle -> R.drawable.widget_circle_ripple
+            isSquare -> R.drawable.widget_card_ripple
+            else -> R.drawable.widget_pill_ripple
+        }
+        return RenderedBoost(
+            bitmap = bitmap,
+            rippleResId = rippleResId,
+            padLeftPx = (touchRect.left * invScale).roundToInt().coerceAtLeast(0),
+            padTopPx = (touchRect.top * invScale).roundToInt().coerceAtLeast(0),
+            padRightPx = ((bounds.widthPx - touchRect.right) * invScale).roundToInt().coerceAtLeast(0),
+            padBottomPx = ((bounds.heightPx - touchRect.bottom) * invScale).roundToInt().coerceAtLeast(0),
+        )
     }
 
     /**
@@ -429,15 +504,23 @@ object BoostRenderer {
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = WidgetCanvasUtils.SANS_REGULAR
             textAlign = Paint.Align.LEFT
-            textSize = pillH * 0.175f
             color = if (surface.isTranslucent) surface.secondaryText else palette.onSurfaceVariant
         }
         WidgetCanvasUtils.applyReadableTextStyle(subPaint, surface, d)
+        subPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
+            subtitleText,
+            subPaint,
+            textMaxW,
+            pillH * 0.175f,
+            pillH * 0.135f,
+        )
         val fittedSub = WidgetCanvasUtils.fitTextWithEllipsis(subtitleText, subPaint, textMaxW)
         val sFm = subPaint.fontMetrics
         val sH = sFm.descent - sFm.ascent
 
-        val showTrack = pillH >= 40f * d && textMaxW >= 42f * d
+        val showTrack = pillH >= 40f * d &&
+            textMaxW >= 42f * d &&
+            (tH + 1f * d + sH + 6.5f * d) <= pillH - 9f * d
         val barH = if (showTrack) 3.1f * d else 0f
         val barGap = if (showTrack) 3.4f * d else 0f
         val totalH = tH + 1f * d + sH + barGap + barH
@@ -508,18 +591,18 @@ object BoostRenderer {
             scratch = scratch,
         )
 
-        val innerPad = (min(cw, ch) * 0.088f).coerceIn(8.5f * d, 13f * d)
+        val innerPad = (min(cw, ch) * 0.072f).coerceIn(6.5f * d, 13f * d)
 
         // Header row: clean M3 label
         val headerPaint = scratch.textPaint
         headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        headerPaint.textSize = (ch * 0.085f).coerceIn(10f * d, 12.5f * d)
+        headerPaint.textSize = (ch * 0.085f).coerceIn(8.5f * d, 12.5f * d)
         headerPaint.color = if (surface.isTranslucent) surface.secondaryText else palette.onSurfaceVariant
         headerPaint.textAlign = Paint.Align.LEFT
         WidgetCanvasUtils.applyReadableTextStyle(headerPaint, surface, d)
         val hFm = headerPaint.fontMetrics
         val headerH = hFm.descent - hFm.ascent
-        val headerMaxW = (cw - innerPad * 2f).coerceAtLeast(36f * d)
+        val headerMaxW = (cw - innerPad * 2f).coerceAtLeast(32f * d)
         canvas.drawText(
             WidgetCanvasUtils.fitTextWithEllipsis(
                 context.getString(R.string.boost_card_header),
@@ -532,7 +615,7 @@ object BoostRenderer {
         )
 
         // Bottom CTA coordinates stored in locals so drawM3TrackProgressBar can safely reuse scratch rects
-        val btnH = (ch * 0.225f).coerceIn(27f * d, 38f * d)
+        val btnH = (ch * 0.225f).coerceIn(20f * d, 38f * d)
         val btnLeft = cardLeft + innerPad
         val btnRight = cardRight - innerPad
         val btnBottom = cardBottom - innerPad
@@ -541,9 +624,9 @@ object BoostRenderer {
         // Nested concentric tonal primaryContainer hero tile (adapts to Liquid Glass / Translucent)
         val heroLeft = btnLeft
         val heroRight = btnRight
-        val heroTop = cardTop + innerPad + headerH + 5.5f * d
-        val heroBottom = btnTop - 6.5f * d
-        val heroH = (heroBottom - heroTop).coerceAtLeast(36f * d)
+        val heroTop = cardTop + innerPad + headerH + 4.5f * d
+        val heroBottom = btnTop - 5.5f * d
+        val heroH = (heroBottom - heroTop).coerceAtLeast(22f * d)
         val heroCorner = (outerCorner - innerPad * 0.65f).coerceIn(12f * d, 20f * d)
 
         val heroRect = scratch.rectB.apply { set(heroLeft, heroTop, heroRight, heroBottom) }
@@ -667,19 +750,26 @@ object BoostRenderer {
         val btnFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(activeColor, 224) else activeColor
         WidgetCanvasUtils.drawInnerGlassPill(canvas, btnRect, btnH / 2f, btnFill, surface, d, scratch)
 
-        headerPaint.clearShadowLayer()
-        headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        headerPaint.textSize = (btnH * 0.36f).coerceIn(10.5f * d, 13f * d)
-        headerPaint.color = onActiveColor
-        headerPaint.textAlign = Paint.Align.CENTER
-        val bFm = headerPaint.fontMetrics
         val btnLabel = if (isCleaning) {
             context.getString(R.string.boost_cleaning)
         } else {
             context.getString(R.string.boost_action_label)
         }
-        canvas.drawText(
+        val btnMaxTextW = (btnRect.width() - 12f * d).coerceAtLeast(24f * d)
+        headerPaint.clearShadowLayer()
+        headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        headerPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             btnLabel,
+            headerPaint,
+            btnMaxTextW,
+            (btnH * 0.36f).coerceIn(8.5f * d, 13f * d),
+            7.2f * d,
+        )
+        headerPaint.color = onActiveColor
+        headerPaint.textAlign = Paint.Align.CENTER
+        val bFm = headerPaint.fontMetrics
+        canvas.drawText(
+            WidgetCanvasUtils.fitTextWithEllipsis(btnLabel, headerPaint, btnMaxTextW),
             btnRect.centerX(),
             btnRect.centerY() - (bFm.ascent + bFm.descent) / 2f,
             headerPaint,
@@ -797,9 +887,18 @@ object BoostRenderer {
         val boostCy = cy + coreR * 0.48f
         val pillTop: Float
         if (r >= 28f * d) {
+            val maxPillW = (coreR * 1.26f).coerceAtLeast(20f * d)
+            btnPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
+                boostLabel,
+                btnPaint,
+                (maxPillW - 10f * d).coerceAtLeast(14f * d),
+                (r * 0.175f).coerceIn(7f * d, 11.5f * d),
+                6.4f * d,
+            )
+            val fitBFm = btnPaint.fontMetrics
             val labelW = btnPaint.measureText(boostLabel)
-            val pillW = (labelW + 16f * d).coerceAtMost(coreR * 1.26f)
-            val pillH = ((bFm.descent - bFm.ascent) + 5.5f * d).coerceIn(11.5f * d, 19f * d)
+            val pillW = (labelW + 14f * d).coerceAtMost(maxPillW)
+            val pillH = ((fitBFm.descent - fitBFm.ascent) + 5.0f * d).coerceIn(11f * d, 19f * d)
             pillTop = boostCy - pillH / 2f
             val pill = scratch.rectC.apply {
                 set(cx - pillW / 2f, pillTop, cx + pillW / 2f, pillTop + pillH)
@@ -807,11 +906,17 @@ object BoostRenderer {
             val pillFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(activeColor, 224) else activeColor
             WidgetCanvasUtils.drawInnerGlassPill(canvas, pill, pillH / 2f, pillFill, surface, d, scratch)
             btnPaint.color = onActiveColor
+            canvas.drawText(
+                WidgetCanvasUtils.fitTextWithEllipsis(boostLabel, btnPaint, (pillW - 8f * d).coerceAtLeast(12f * d)),
+                cx,
+                boostCy - (fitBFm.ascent + fitBFm.descent) / 2f,
+                btnPaint,
+            )
         } else {
             pillTop = boostCy - (bFm.descent - bFm.ascent) / 2f
             btnPaint.color = activeColor
+            canvas.drawText(boostLabel, cx, boostCy - (bFm.ascent + bFm.descent) / 2f, btnPaint)
         }
-        canvas.drawText(boostLabel, cx, boostCy - (bFm.ascent + bFm.descent) / 2f, btnPaint)
 
         // Upper/center % + free RAM stack balanced in generous upper core band
         val bandTop = cy - coreR * 0.68f
@@ -1122,16 +1227,16 @@ object BoostRenderer {
             scratch.fillPaint.shader = null
         }
 
-        val innerPad = (min(cw, ch) * 0.09f).coerceIn(9f * d, 14f * d)
+        val innerPad = (min(cw, ch) * 0.072f).coerceIn(6.5f * d, 13f * d)
         val headerPaint = scratch.textPaint
         headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        headerPaint.textSize = (ch * 0.082f).coerceIn(10f * d, 13f * d)
+        headerPaint.textSize = (ch * 0.082f).coerceIn(8.5f * d, 13f * d)
         headerPaint.color = surface.secondaryText
         headerPaint.textAlign = Paint.Align.LEFT
         WidgetCanvasUtils.applyReadableTextStyle(headerPaint, surface, d)
         val hFm = headerPaint.fontMetrics
         val headerTextY = cardRect.top + innerPad - hFm.ascent
-        val headerMaxW = (cw - innerPad * 2f).coerceAtLeast(40f * d)
+        val headerMaxW = (cw - innerPad * 2f).coerceAtLeast(32f * d)
         canvas.drawText(
             WidgetCanvasUtils.fitTextWithEllipsis(
                 context.getString(R.string.boost_card_header),
@@ -1143,7 +1248,7 @@ object BoostRenderer {
             headerPaint,
         )
 
-        val btnH = (ch * 0.23f).coerceIn(28f * d, 38f * d)
+        val btnH = (ch * 0.225f).coerceIn(20f * d, 38f * d)
         val btnRect = scratch.rectB.apply {
             set(
                 cardRect.left + innerPad,
@@ -1153,10 +1258,10 @@ object BoostRenderer {
             )
         }
 
-        val heroTop = cardRect.top + innerPad + (hFm.descent - hFm.ascent) + 4f * d
-        val heroBottom = btnRect.top - 5f * d
-        val heroH = (heroBottom - heroTop).coerceAtLeast(34f * d)
-        val gaugeR = min(cw * 0.20f, heroH * 0.39f).coerceIn(15.5f * d, 26f * d)
+        val heroTop = cardRect.top + innerPad + (hFm.descent - hFm.ascent) + 3.5f * d
+        val heroBottom = btnRect.top - 4.5f * d
+        val heroH = (heroBottom - heroTop).coerceAtLeast(22f * d)
+        val gaugeR = min(cw * 0.20f, heroH * 0.41f).coerceIn(13f * d, 26f * d)
         val gaugeCx = cardRect.left + innerPad + gaugeR + 1f * d
         val gaugeCy = (heroTop + heroBottom) / 2f
 
@@ -1221,19 +1326,26 @@ object BoostRenderer {
         val btnFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(accentColor, 224) else accentColor
         WidgetCanvasUtils.drawInnerGlassPill(canvas, btnRect, btnH / 2f, btnFill, surface, d, scratch)
 
-        headerPaint.clearShadowLayer()
-        headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        headerPaint.textSize = (btnH * 0.36f).coerceIn(10.5f * d, 13f * d)
-        headerPaint.color = orbGlyphColor
-        headerPaint.textAlign = Paint.Align.CENTER
-        val bFm = headerPaint.fontMetrics
         val btnLabel = if (isCleaning) {
             context.getString(R.string.boost_cleaning)
         } else {
             context.getString(R.string.boost_action_label)
         }
-        canvas.drawText(
+        val btnMaxTextW = (btnRect.width() - 12f * d).coerceAtLeast(24f * d)
+        headerPaint.clearShadowLayer()
+        headerPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        headerPaint.textSize = WidgetCanvasUtils.computeFitTextSize(
             btnLabel,
+            headerPaint,
+            btnMaxTextW,
+            (btnH * 0.36f).coerceIn(8.5f * d, 13f * d),
+            7.2f * d,
+        )
+        headerPaint.color = orbGlyphColor
+        headerPaint.textAlign = Paint.Align.CENTER
+        val bFm = headerPaint.fontMetrics
+        canvas.drawText(
+            WidgetCanvasUtils.fitTextWithEllipsis(btnLabel, headerPaint, btnMaxTextW),
             btnRect.centerX(),
             btnRect.centerY() - (bFm.ascent + bFm.descent) / 2f,
             headerPaint,
@@ -1399,9 +1511,18 @@ object BoostRenderer {
         val bFm = p.fontMetrics
         val boostCy = cy + ringR * 0.56f
         if (r >= 32f * d) {
+            val maxPillW = (ringR * 1.12f).coerceAtLeast(22f * d)
+            p.textSize = WidgetCanvasUtils.computeFitTextSize(
+                boostLabel,
+                p,
+                (maxPillW - 10f * d).coerceAtLeast(14f * d),
+                (r * 0.185f).coerceIn(7.2f * d, 12f * d),
+                6.4f * d,
+            )
+            val fitBFm = p.fontMetrics
             val labelW = p.measureText(boostLabel)
-            val pillW = (labelW + 12f * d).coerceAtMost(ringR * 1.1f)
-            val pillH = ((bFm.descent - bFm.ascent) + 4.5f * d).coerceAtLeast(11f * d)
+            val pillW = (labelW + 12f * d).coerceAtMost(maxPillW)
+            val pillH = ((fitBFm.descent - fitBFm.ascent) + 4.5f * d).coerceAtLeast(11f * d)
             val pill = scratch.rectC.apply {
                 set(cx - pillW / 2f, boostCy - pillH / 2f, cx + pillW / 2f, boostCy + pillH / 2f)
             }
@@ -1410,10 +1531,16 @@ object BoostRenderer {
                 ?: ColorUtils.setAlphaComponent(accentColor, if (surface.isDark) 52 else 36)
             canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, scratch.fillPaint)
             p.color = surface.palette?.onPrimaryContainer ?: accentColor
+            canvas.drawText(
+                WidgetCanvasUtils.fitTextWithEllipsis(boostLabel, p, (pillW - 8f * d).coerceAtLeast(12f * d)),
+                cx,
+                boostCy - (fitBFm.ascent + fitBFm.descent) / 2f,
+                p,
+            )
         } else {
             p.color = accentColor
+            canvas.drawText(boostLabel, cx, boostCy - (bFm.ascent + bFm.descent) / 2f, p)
         }
-        canvas.drawText(boostLabel, cx, boostCy - (bFm.ascent + bFm.descent) / 2f, p)
 
         canvas.restore()
     }

@@ -638,7 +638,8 @@ object WidgetCanvasUtils {
     }
 
     fun fitTextWithEllipsis(text: String, paint: Paint, maxWidth: Float): String {
-        if (text.isEmpty() || paint.measureText(text) <= maxWidth) return text
+        if (text.isEmpty() || maxWidth <= 2f) return ""
+        if (paint.measureText(text) <= maxWidth) return text
         val ellipsis = "..."
         var low = 1
         var high = text.length

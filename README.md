@@ -1,6 +1,6 @@
 # WidgetsHub
 
-**WidgetsHub** (`v2.0.3`) is a lightweight, widget-only Android home screen suite featuring **30 custom widgets across 8 families** — designed natively for Pixel Launcher and any third-party Android launcher, with **zero app drawer clutter**, **no ads or trackers**, and **hardened local privacy**.
+**WidgetsHub** (`v2.0.4`) is a lightweight, widget-only Android home screen suite featuring **30 custom widgets across 8 families** — designed natively for Pixel Launcher and any third-party Android launcher, with **zero app drawer clutter**, **no ads or trackers**, and **hardened local privacy**.
 
 Every core widget ships in **four visual styles**:
 - **Classic Color** — High-contrast hardware-inspired accents
@@ -102,7 +102,7 @@ Every core widget provides a unified Material 3 settings dialog directly from yo
 
 [![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=widgetshub)
 
-1. Get **WidgetsHub** via **Orion Store** above or download **`WidgetsHub-v2.0.3-release.apk`** directly from [GitHub Releases](../../releases/latest).
+1. Get **WidgetsHub** via **Orion Store** above or download **`WidgetsHub-v2.0.4-release.apk`** directly from [GitHub Releases](../../releases/latest).
 2. Install on Android 8.0+ (API 26–35).
 3. Long-press your home screen → **Widgets** → **WidgetsHub**, and drag any widget onto your screen.
 

@@ -134,6 +134,13 @@ abstract class BaseFocusTimerWidgetProvider(
             RemoteViews(context.packageName, layoutRes).apply {
                 setImageViewBitmap(R.id.focus_canvas_image, rendered.bitmap)
                 setViewPadding(
+                    R.id.focus_touch_overlay,
+                    rendered.touchLeftPx,
+                    rendered.touchTopPx,
+                    rendered.touchRightPx,
+                    rendered.touchBottomPx,
+                )
+                setViewPadding(
                     R.id.focus_chrono_container,
                     rendered.chronoPadLeftPx,
                     rendered.chronoPadTopPx,

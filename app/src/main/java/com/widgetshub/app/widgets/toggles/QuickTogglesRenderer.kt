@@ -230,7 +230,13 @@ object QuickTogglesRenderer {
             )
         }
 
-        return RectF(pillRect)
+        val rippleInset = slotPadding * 0.8f
+        return RectF(
+            pillRect.left + rippleInset,
+            pillRect.top + rippleInset,
+            pillRect.right - rippleInset,
+            pillRect.bottom - rippleInset,
+        )
     }
 
     private fun renderSquareCard(
@@ -255,29 +261,31 @@ object QuickTogglesRenderer {
 
         WidgetCanvasUtils.drawRoundedSurface(canvas, cardRect, min(cw, ch) * 0.16f, surface, d, scratch)
 
-        val innerPad = (min(cw, ch) * 0.088f).coerceIn(8f * d, 14f * d)
+        val innerPad = (min(cw, ch) * 0.072f).coerceIn(6f * d, 13f * d)
         val p = scratch.textPaint
         p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        p.textSize = (ch * 0.080f).coerceIn(10f * d, 13f * d)
+        p.textSize = (ch * 0.078f).coerceIn(8.5f * d, 12.5f * d)
         p.color = surface.secondaryText
         p.textAlign = Paint.Align.LEFT
         WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
         val hFm = p.fontMetrics
+        val headerH = hFm.descent - hFm.ascent
+        val headerGap = (ch * 0.042f).coerceIn(3f * d, 6.5f * d)
         canvas.drawText(
             WidgetCanvasUtils.fitTextWithEllipsis(
                 context.getString(R.string.toggles_widget_label),
                 p,
-                (cw - innerPad * 2f).coerceAtLeast(40f * d),
+                (cw - innerPad * 2f).coerceAtLeast(32f * d),
             ),
             cardRect.left + innerPad,
             cardRect.top + innerPad - hFm.ascent,
             p,
         )
 
-        val rowsTop = cardRect.top + innerPad + (hFm.descent - hFm.ascent) + 7f * d
+        val rowsTop = cardRect.top + innerPad + headerH + headerGap
         val rowsBottom = cardRect.bottom - innerPad
-        val rowGap = 5.5f * d
-        val rowH = ((rowsBottom - rowsTop - rowGap * 2f) / 3f).coerceAtLeast(20f * d)
+        val rowGap = (ch * 0.036f).coerceIn(2.8f * d, 5.5f * d)
+        val rowH = ((rowsBottom - rowsTop - rowGap * 2f) / 3f).coerceAtLeast(13f * d)
 
         val states = booleanArrayOf(state.torchOn, state.autoRotateOn, state.caffeineOn)
         val titles = arrayOf("Flashlight", "Rotation", "Caffeine")
@@ -336,8 +344,17 @@ object QuickTogglesRenderer {
             )
 
             // Right status chip ("ON" / "Auto" / "30m")
+            val textX = rowRect.left + rowH * 0.96f
+            val badgeX = rowRect.right - (rowH * 0.28f).coerceIn(6f * d, 10f * d)
+            val rowAvailW = (badgeX - textX).coerceAtLeast(12f * d)
             p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-            p.textSize = (rowH * 0.30f).coerceIn(8f * d, 11f * d)
+            p.textSize = WidgetCanvasUtils.computeFitTextSize(
+                badges[i],
+                p,
+                rowAvailW * 0.44f,
+                (rowH * 0.30f).coerceIn(7f * d, 11f * d),
+                6.5f * d,
+            )
             p.textAlign = Paint.Align.RIGHT
             if (isOn) p.clearShadowLayer() else WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
             p.color = if (isOn) {
@@ -345,23 +362,39 @@ object QuickTogglesRenderer {
             } else {
                 surface.secondaryText
             }
-            val rFm = p.fontMetrics
-            val badgeX = rowRect.right - 10f * d
-            canvas.drawText(badges[i], badgeX, rowRect.centerY() - (rFm.ascent + rFm.descent) / 2f, p)
-            val badgeW = p.measureText(badges[i])
+            val showBadge = rowAvailW >= 34f * d
+            val badgeW = if (showBadge) {
+                val rFm = p.fontMetrics
+                val fittedBadge = WidgetCanvasUtils.fitTextWithEllipsis(badges[i], p, rowAvailW * 0.44f)
+                canvas.drawText(fittedBadge, badgeX, rowRect.centerY() - (rFm.ascent + rFm.descent) / 2f, p)
+                p.measureText(fittedBadge)
+            } else {
+                0f
+            }
 
             p.textAlign = Paint.Align.LEFT
             p.color = if (isOn) activeGlyphColor(themeStyle, surface) else surface.primaryText
-            val textX = rowRect.left + rowH * 0.96f
-            val maxW = (badgeX - badgeW - 6f * d - textX).coerceAtLeast(24f * d)
-            p.textSize = WidgetCanvasUtils.computeFitTextSize(titles[i], p, maxW, rowH * 0.36f, 8.5f * d)
-            val lFm = p.fontMetrics
-            canvas.drawText(
-                WidgetCanvasUtils.fitTextWithEllipsis(titles[i], p, maxW),
-                textX,
-                rowRect.centerY() - (lFm.ascent + lFm.descent) / 2f,
-                p,
-            )
+            val maxW = if (showBadge) {
+                (badgeX - badgeW - 5f * d - textX).coerceAtLeast(0f)
+            } else {
+                rowAvailW
+            }
+            if (maxW >= 10f * d) {
+                p.textSize = WidgetCanvasUtils.computeFitTextSize(
+                    titles[i],
+                    p,
+                    maxW,
+                    (rowH * 0.36f).coerceIn(7.5f * d, 13f * d),
+                    6.8f * d,
+                )
+                val lFm = p.fontMetrics
+                canvas.drawText(
+                    WidgetCanvasUtils.fitTextWithEllipsis(titles[i], p, maxW),
+                    textX,
+                    rowRect.centerY() - (lFm.ascent + lFm.descent) / 2f,
+                    p,
+                )
+            }
 
             canvas.restore()
         }

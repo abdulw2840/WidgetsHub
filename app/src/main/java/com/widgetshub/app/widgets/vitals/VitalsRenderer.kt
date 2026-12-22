@@ -42,6 +42,15 @@ object VitalsRenderer {
         val trackBg: Int,
     )
 
+    data class RenderedVitals(
+        val bitmap: Bitmap,
+        val isPill: Boolean,
+        val padLeftPx: Int,
+        val padTopPx: Int,
+        val padRightPx: Int,
+        val padBottomPx: Int,
+    )
+
     fun render(
         context: Context,
         themeStyle: WidgetThemeStyle,
@@ -52,7 +61,29 @@ object VitalsRenderer {
         haloProgress: Float = 1f,
         pressScale: Float = 1f,
         maxDimPx: Int = 960,
-    ): Bitmap {
+    ): Bitmap = renderWithBounds(
+        context = context,
+        themeStyle = themeStyle,
+        widgetId = widgetId,
+        boxWidthDp = boxWidthDp,
+        boxHeightDp = boxHeightDp,
+        waveProgress = waveProgress,
+        haloProgress = haloProgress,
+        pressScale = pressScale,
+        maxDimPx = maxDimPx,
+    ).bitmap
+
+    fun renderWithBounds(
+        context: Context,
+        themeStyle: WidgetThemeStyle,
+        widgetId: Int = -1,
+        boxWidthDp: Float,
+        boxHeightDp: Float,
+        waveProgress: Float = 1f,
+        haloProgress: Float = 1f,
+        pressScale: Float = 1f,
+        maxDimPx: Int = 960,
+    ): RenderedVitals {
         val isPill = boxHeightDp < 92f
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
@@ -80,7 +111,7 @@ object VitalsRenderer {
         val showPower = WidgetPrefs.isVitalsShowPower(context)
         val metrics = buildMetrics(context, snap, fahrenheit, showPower, themeStyle, surface)
 
-        if (isPill) {
+        val touchRect = if (isPill) {
             renderPill(
                 canvas = canvas,
                 w = w,
@@ -114,7 +145,15 @@ object VitalsRenderer {
             )
         }
 
-        return bitmap
+        val invScale = 1f / bounds.scaleDown
+        return RenderedVitals(
+            bitmap = bitmap,
+            isPill = isPill,
+            padLeftPx = (touchRect.left * invScale).roundToInt().coerceAtLeast(0),
+            padTopPx = (touchRect.top * invScale).roundToInt().coerceAtLeast(0),
+            padRightPx = ((bounds.widthPx - touchRect.right) * invScale).roundToInt().coerceAtLeast(0),
+            padBottomPx = ((bounds.heightPx - touchRect.bottom) * invScale).roundToInt().coerceAtLeast(0),
+        )
     }
 
     private fun renderPill(
@@ -131,7 +170,7 @@ object VitalsRenderer {
         isMaterialYou: Boolean,
         surface: WidgetCanvasUtils.SurfaceColors,
         scratch: WidgetCanvasUtils.RenderScratch,
-    ) {
+    ): RectF {
         val widePill = boxWidthDp >= 220f
         val pillRect = WidgetCanvasUtils.computePillRect(
             w = w,
@@ -283,64 +322,86 @@ object VitalsRenderer {
                 d = d,
             )
         } else {
+            val textLeft = orbCx + orbR + 7f * d
+            val rightLimit = pillRect.right - slotPad - 5f * d
+            val availRightW = (rightLimit - textLeft).coerceAtLeast(24f * d)
             val tail = rest.last()
             val chipLabel = "${tail.title} ${tail.value}"
-            p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-            p.textSize = pillH * 0.20f
-            val chipPadX = 7.5f * d
-            val chipW = (p.measureText(chipLabel) + chipPadX * 2f).coerceIn(36f * d, pillRect.width() * 0.36f)
-            val chipH = pillH * 0.56f
-            val chipRect = RectF(
-                pillRect.right - slotPad - 2f * d - chipW,
-                cy - chipH / 2f,
-                pillRect.right - slotPad - 2f * d,
-                cy + chipH / 2f,
-            )
-            scratch.fillPaint.shader = null
-            scratch.fillPaint.color = if (isMaterialYou && surface.palette != null) {
-                surface.palette.secondaryContainer
-            } else {
-                surface.surfaceVariant
-            }
-            canvas.drawRoundRect(chipRect, chipH / 2f, chipH / 2f, scratch.fillPaint)
+            val showChip = availRightW >= 78f * d
 
-            p.textAlign = Paint.Align.CENTER
-            p.color = if (isMaterialYou && surface.palette != null) {
-                surface.palette.onSecondaryContainer
-            } else {
-                surface.primaryText
-            }
-            val cFm = p.fontMetrics
-            canvas.drawText(
-                WidgetCanvasUtils.fitTextWithEllipsis(chipLabel, p, chipW - 6f * d),
-                chipRect.centerX(),
-                chipRect.centerY() - (cFm.ascent + cFm.descent) / 2f,
-                p,
-            )
+            val textMaxW: Float
+            if (showChip) {
+                p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+                p.textSize = (pillH * 0.20f).coerceIn(7.5f * d, 11f * d)
+                val chipPadX = 6.5f * d
+                val maxChipW = availRightW * 0.46f
+                val chipW = (p.measureText(chipLabel) + chipPadX * 2f).coerceIn(30f * d, maxChipW)
+                val chipH = (pillH * 0.54f).coerceAtMost(pillH - 10f * d)
+                val chipRect = RectF(
+                    pillRect.right - slotPad - 2f * d - chipW,
+                    cy - chipH / 2f,
+                    pillRect.right - slotPad - 2f * d,
+                    cy + chipH / 2f,
+                )
+                scratch.fillPaint.shader = null
+                scratch.fillPaint.color = if (isMaterialYou && surface.palette != null) {
+                    surface.palette.secondaryContainer
+                } else {
+                    surface.surfaceVariant
+                }
+                canvas.drawRoundRect(chipRect, chipH / 2f, chipH / 2f, scratch.fillPaint)
 
-            val textLeft = orbCx + orbR + 7f * d
-            val textMaxW = (chipRect.left - 6f * d - textLeft).coerceAtLeast(24f * d)
-            val midMetric = rest.first()
-            val topSummary = if (rest.size >= 2) "${midMetric.title} ${midMetric.value}" else primary.title
-            val subSummary = if (rest.size >= 2 && rest[0].sub.isNotEmpty()) rest[0].sub else primary.sub
-            drawStackedLines(
-                canvas = canvas,
-                x = textLeft,
-                cy = cy,
-                maxW = textMaxW,
-                topText = topSummary,
-                subText = subSummary,
-                topSize = pillH * 0.21f,
-                subSize = pillH * 0.175f,
-                topColor = surface.primaryText,
-                subColor = surface.secondaryText,
-                topPaint = p,
-                subPaint = subPaint,
-                d = d,
-            )
+                p.textAlign = Paint.Align.CENTER
+                p.color = if (isMaterialYou && surface.palette != null) {
+                    surface.palette.onSecondaryContainer
+                } else {
+                    surface.primaryText
+                }
+                p.textSize = WidgetCanvasUtils.computeFitTextSize(
+                    chipLabel,
+                    p,
+                    (chipW - 6f * d).coerceAtLeast(16f * d),
+                    (pillH * 0.20f).coerceIn(7.2f * d, 11f * d),
+                    6.5f * d,
+                )
+                val cFm = p.fontMetrics
+                canvas.drawText(
+                    WidgetCanvasUtils.fitTextWithEllipsis(chipLabel, p, (chipW - 6f * d).coerceAtLeast(16f * d)),
+                    chipRect.centerX(),
+                    chipRect.centerY() - (cFm.ascent + cFm.descent) / 2f,
+                    p,
+                )
+                textMaxW = (chipRect.left - 6f * d - textLeft).coerceAtLeast(0f)
+            } else {
+                textMaxW = availRightW
+            }
+
+            if (textMaxW >= 18f * d) {
+                val midMetric = rest.first()
+                val topSummary = if (rest.size >= 2) "${midMetric.title} ${midMetric.value}" else primary.title
+                val subSummary = if (rest.size >= 2 && rest[0].sub.isNotEmpty()) rest[0].sub else primary.sub
+                drawStackedLines(
+                    canvas = canvas,
+                    x = textLeft,
+                    cy = cy,
+                    maxW = textMaxW,
+                    maxH = pillH * 0.78f,
+                    topText = topSummary,
+                    subText = subSummary,
+                    topSize = pillH * 0.21f,
+                    subSize = pillH * 0.175f,
+                    topColor = surface.primaryText,
+                    subColor = surface.secondaryText,
+                    topPaint = p,
+                    subPaint = subPaint,
+                    d = d,
+                )
+            }
         }
 
+        val outRect = RectF(pillRect)
         canvas.restore()
+        return outRect
     }
 
     private fun renderResponsiveDashboard(
@@ -357,8 +418,8 @@ object VitalsRenderer {
         isMaterialYou: Boolean,
         surface: WidgetCanvasUtils.SurfaceColors,
         scratch: WidgetCanvasUtils.RenderScratch,
-    ) {
-        val outerPad = 6f * d
+    ): RectF {
+        val outerPad = 5f * d
         val cardRect = scratch.rectA.apply { set(outerPad, outerPad, w - outerPad, h - outerPad) }
         val cw = cardRect.width()
         val ch = cardRect.height()
@@ -374,12 +435,12 @@ object VitalsRenderer {
         }
         drawOuterSurface(canvas, cardRect, outerCorner, isMaterialYou, surface, d, scratch)
 
-        val innerPad = (min(cw, ch) * 0.082f).coerceIn(8f * d, 13f * d)
-        val tileGap = (min(cw, ch) * 0.045f).coerceIn(5f * d, 8f * d)
-        val innerCorner = (outerCorner - innerPad * 0.65f).coerceIn(10f * d, 20f * d)
+        val innerPad = (min(cw, ch) * 0.068f).coerceIn(6.5f * d, 11f * d)
+        val tileGap = (min(cw, ch) * 0.036f).coerceIn(4f * d, 7f * d)
+        val innerCorner = (outerCorner - innerPad * 0.65f).coerceIn(8f * d, 20f * d)
 
-        // Clean Header: Icon + "System Info" (+ tiny `#` badge ONLY if Root telemetry granted; zero stray temp pills!)
-        val headerH = (min(cw, ch) * 0.11f).coerceIn(13f * d, 18f * d)
+        // Clean Header: Icon + "System Info"
+        val headerH = (min(cw, ch) * 0.095f).coerceIn(11f * d, 16f * d)
         val headerCy = cardRect.top + innerPad + headerH / 2f
         val iconSz = headerH * 0.92f
         val iconCx = cardRect.left + innerPad + iconSz / 2f
@@ -556,7 +617,9 @@ object VitalsRenderer {
             )
         }
 
+        val outRect = RectF(cardRect)
         canvas.restore()
+        return outRect
     }
 
     /**
@@ -576,21 +639,21 @@ object VitalsRenderer {
     ) {
         drawTileSurface(canvas, tile, cornerRadius, metric, isMaterialYou, surface, d, scratch)
 
-        val pad = (min(tile.width(), tile.height()) * 0.12f).coerceIn(6f * d, 11f * d)
+        val pad = (min(tile.width(), tile.height()) * 0.105f).coerceIn(5f * d, 9.5f * d)
         val innerL = tile.left + pad
         val innerR = tile.right - pad
         val innerT = tile.top + pad
         val innerB = tile.bottom - pad
-        val availW = (innerR - innerL).coerceAtLeast(18f * d)
-        val totalH = (innerB - innerT).coerceAtLeast(20f * d)
+        val availW = (innerR - innerL).coerceAtLeast(16f * d)
+        val totalH = (innerB - innerT).coerceAtLeast(18f * d)
 
         val p = scratch.textPaint
         p.textAlign = Paint.Align.LEFT
         WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
 
         // 1. Top row: Micro icon + metric title
-        val topH = (totalH * 0.24f).coerceIn(9f * d, 14f * d)
-        val iconSz = (topH * 0.92f).coerceIn(8f * d, 13f * d)
+        val topH = (totalH * 0.24f).coerceIn(8.5f * d, 13.5f * d)
+        val iconSz = (topH * 0.92f).coerceIn(7.5f * d, 12.5f * d)
         val topCy = innerT + topH / 2f
         val iconColor = if (isMaterialYou) metric.cardFg else metric.accent
         WidgetCanvasUtils.drawVectorIcon(
@@ -605,25 +668,27 @@ object VitalsRenderer {
 
         p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         p.color = if (isMaterialYou) metric.cardFg else metric.cardSub
-        val labelX = innerL + iconSz + 4f * d
-        val labelMaxW = (innerR - labelX).coerceAtLeast(12f * d)
-        p.textSize = WidgetCanvasUtils.computeFitTextSize(
-            metric.title,
-            p,
-            labelMaxW,
-            (topH * 0.78f).coerceIn(7.5f * d, 10.5f * d),
-            6.8f * d,
-        )
-        val lFm = p.fontMetrics
-        canvas.drawText(
-            WidgetCanvasUtils.fitTextWithEllipsis(metric.title, p, labelMaxW),
-            labelX,
-            topCy - (lFm.ascent + lFm.descent) / 2f,
-            p,
-        )
+        val labelX = innerL + iconSz + 3.5f * d
+        val labelMaxW = (innerR - labelX).coerceAtLeast(0f)
+        if (labelMaxW >= 10f * d) {
+            p.textSize = WidgetCanvasUtils.computeFitTextSize(
+                metric.title,
+                p,
+                labelMaxW,
+                (topH * 0.78f).coerceIn(7.2f * d, 10.5f * d),
+                6.2f * d,
+            )
+            val lFm = p.fontMetrics
+            canvas.drawText(
+                WidgetCanvasUtils.fitTextWithEllipsis(metric.title, p, labelMaxW),
+                labelX,
+                topCy - (lFm.ascent + lFm.descent) / 2f,
+                p,
+            )
+        }
 
         // 2. Bottom anchor: Progress bar
-        val barH = (totalH * 0.11f).coerceIn(3.2f * d, 5.0f * d)
+        val barH = (totalH * 0.105f).coerceIn(3.0f * d, 4.8f * d)
         val barTop = innerB - barH
         drawProgressIndicator(
             canvas = canvas,
@@ -639,44 +704,82 @@ object VitalsRenderer {
             scratch = scratch,
         )
 
-        // 3. Remaining middle vertical band strictly shared between Hero Numeral + optional Subtitle
+        // 3. Remaining middle vertical band strictly measured via FontMetrics
         val midTop = innerT + topH + 2f * d
-        val midBottom = barTop - 3f * d
-        val midH = (midBottom - midTop).coerceAtLeast(10f * d)
+        val midBottom = barTop - 2.5f * d
+        val midH = (midBottom - midTop).coerceAtLeast(8f * d)
+        val subGap = 1.5f * d
 
-        val showSub = metric.sub.isNotEmpty() && midH >= 24f * d
-        val subReservedH = if (showSub) (midH * 0.32f).coerceIn(8f * d, 12f * d) else 0f
-        val heroBandH = (midH - subReservedH - if (showSub) 1.5f * d else 0f).coerceAtLeast(9f * d)
+        val canShowSub = metric.sub.isNotEmpty() && midH >= 24f * d && availW >= 36f * d
+        var subLineH = 0f
+        var subSize = 0f
+        if (canShowSub) {
+            p.typeface = WidgetCanvasUtils.SANS_REGULAR
+            subSize = WidgetCanvasUtils.computeFitTextSize(
+                metric.sub,
+                p,
+                availW,
+                (midH * 0.28f).coerceIn(6.8f * d, 10.2f * d),
+                6.2f * d,
+            )
+            p.textSize = subSize
+            val sFm = p.fontMetrics
+            subLineH = sFm.descent - sFm.ascent
+        }
+
+        val showSub = canShowSub && (midH - subLineH - subGap) >= 12f * d
+        val heroBandH = if (showSub) {
+            (midH - subLineH - subGap).coerceAtLeast(9f * d)
+        } else {
+            midH
+        }
+
+        // Fit hero numeral BOTH horizontally (availW) and vertically (heroBandH via actual FontMetrics)
+        p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+        p.color = metric.cardFg
+        p.textAlign = Paint.Align.LEFT
+        var heroSize = WidgetCanvasUtils.computeFitTextSize(
+            metric.value,
+            p,
+            availW,
+            (heroBandH * 0.84f).coerceIn(8.5f * d, 24f * d),
+            7.2f * d,
+        )
+        p.textSize = heroSize
+        var hFm = p.fontMetrics
+        while (heroSize > 7.2f * d && (hFm.descent - hFm.ascent) > heroBandH + 1f * d) {
+            heroSize = (heroSize - 0.6f * d).coerceAtLeast(7.2f * d)
+            p.textSize = heroSize
+            hFm = p.fontMetrics
+        }
+        val heroLineH = hFm.descent - hFm.ascent
 
         if (showSub) {
             p.typeface = WidgetCanvasUtils.SANS_REGULAR
             p.color = metric.cardSub
-            p.textAlign = Paint.Align.LEFT
-            p.textSize = WidgetCanvasUtils.computeFitTextSize(
-                metric.sub,
-                p,
-                availW,
-                (subReservedH * 0.85f).coerceIn(7f * d, 10.5f * d),
-                6.5f * d,
-            )
+            p.textSize = subSize
             val sFm = p.fontMetrics
+            val stackH = heroLineH + subGap + subLineH
+            val stackTop = (midTop + (midH - stackH) / 2f).coerceAtLeast(midTop)
             canvas.drawText(
                 WidgetCanvasUtils.fitTextWithEllipsis(metric.sub, p, availW),
                 innerL,
-                midBottom - sFm.descent,
+                stackTop + heroLineH + subGap - sFm.ascent,
                 p,
             )
+            p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+            p.color = metric.cardFg
+            p.textSize = heroSize
+            canvas.drawText(
+                WidgetCanvasUtils.fitTextWithEllipsis(metric.value, p, availW),
+                innerL,
+                stackTop - hFm.ascent,
+                p,
+            )
+        } else {
+            val heroBaseline = (midTop + midH / 2f) - (hFm.ascent + hFm.descent) / 2f
+            canvas.drawText(WidgetCanvasUtils.fitTextWithEllipsis(metric.value, p, availW), innerL, heroBaseline, p)
         }
-
-        // Fit hero numeral BOTH horizontally (availW) and vertically (heroBandH)
-        p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        p.color = metric.cardFg
-        p.textAlign = Paint.Align.LEFT
-        val maxHeroSp = (heroBandH * 0.82f).coerceIn(9f * d, 24f * d)
-        p.textSize = WidgetCanvasUtils.computeFitTextSize(metric.value, p, availW, maxHeroSp, 8.2f * d)
-        val hFm = p.fontMetrics
-        val heroBaseline = (midTop + heroBandH / 2f) - (hFm.ascent + hFm.descent) / 2f
-        canvas.drawText(WidgetCanvasUtils.fitTextWithEllipsis(metric.value, p, availW), innerL, heroBaseline, p)
     }
 
     /**
@@ -729,25 +832,31 @@ object VitalsRenderer {
             WidgetCanvasUtils.drawVectorIcon(canvas, metric.icon, badgeCx, cy, badgeR * 1.15f, metric.accent, scratch = scratch)
         }
 
-        // Right primary numeral
+        val barH = (rowH * 0.09f).coerceIn(2.8f * d, 4.5f * d)
+        val barTop = row.bottom - pad - barH
+        val midL = badgeCx + badgeR + 7f * d
+        val valX = row.right - pad
+        val availRowTextW = (valX - midL).coerceAtLeast(16f * d)
+        val textMidY = (row.top + pad + barTop - 2.5f * d) / 2f
+
+        // Right primary numeral (fit inside max 46% of remaining width so it never collides with title)
         val p = scratch.textPaint
         p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         p.color = metric.cardFg
         p.textAlign = Paint.Align.RIGHT
         WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
-        p.textSize = (rowH * 0.34f).coerceIn(10.5f * d, 18f * d)
+        p.textSize = WidgetCanvasUtils.computeFitTextSize(
+            metric.value,
+            p,
+            availRowTextW * 0.48f,
+            (rowH * 0.34f).coerceIn(9.5f * d, 18f * d),
+            7.5f * d,
+        )
+        val fittedVal = WidgetCanvasUtils.fitTextWithEllipsis(metric.value, p, availRowTextW * 0.52f)
         val vFm = p.fontMetrics
-        val valX = row.right - pad
-        canvas.drawText(metric.value, valX, cy - (vFm.ascent + vFm.descent) / 2f - 2f * d, p)
-        val valW = p.measureText(metric.value)
+        canvas.drawText(fittedVal, valX, textMidY - (vFm.ascent + vFm.descent) / 2f, p)
+        val valW = p.measureText(fittedVal)
 
-        // Middle column: Title + Sub cleanly above progress bar
-        val midL = badgeCx + badgeR + 8f * d
-        val midR = (valX - valW - 8f * d).coerceAtLeast(midL + 24f * d)
-        val midMaxW = midR - midL
-
-        val barH = (rowH * 0.09f).coerceIn(3.0f * d, 4.5f * d)
-        val barTop = row.bottom - pad - barH
         drawProgressIndicator(
             canvas = canvas,
             left = midL,
@@ -762,24 +871,30 @@ object VitalsRenderer {
             scratch = scratch,
         )
 
-        val textMidY = (row.top + pad + barTop - 3f * d) / 2f
-        val lineTopText = if (metric.sub.isNotEmpty()) "${metric.title} • ${metric.sub}" else metric.title
-        p.textAlign = Paint.Align.LEFT
-        p.color = metric.cardFg
-        p.textSize = WidgetCanvasUtils.computeFitTextSize(
-            lineTopText,
-            p,
-            midMaxW,
-            (rowH * 0.25f).coerceIn(8.5f * d, 12.5f * d),
-            7f * d,
-        )
-        val lFm = p.fontMetrics
-        canvas.drawText(
-            WidgetCanvasUtils.fitTextWithEllipsis(lineTopText, p, midMaxW),
-            midL,
-            textMidY - (lFm.ascent + lFm.descent) / 2f,
-            p,
-        )
+        val midMaxW = (valX - valW - 6f * d - midL).coerceAtLeast(0f)
+        if (midMaxW >= 14f * d) {
+            val lineTopText = if (metric.sub.isNotEmpty() && midMaxW >= 54f * d) {
+                "${metric.title} • ${metric.sub}"
+            } else {
+                metric.title
+            }
+            p.textAlign = Paint.Align.LEFT
+            p.color = metric.cardFg
+            p.textSize = WidgetCanvasUtils.computeFitTextSize(
+                lineTopText,
+                p,
+                midMaxW,
+                (rowH * 0.25f).coerceIn(8f * d, 12.5f * d),
+                6.8f * d,
+            )
+            val lFm = p.fontMetrics
+            canvas.drawText(
+                WidgetCanvasUtils.fitTextWithEllipsis(lineTopText, p, midMaxW),
+                midL,
+                textMidY - (lFm.ascent + lFm.descent) / 2f,
+                p,
+            )
+        }
     }
 
     private fun drawOuterSurface(
@@ -911,21 +1026,33 @@ object VitalsRenderer {
         topPaint: Paint,
         subPaint: Paint,
         d: Float,
+        maxH: Float = Float.MAX_VALUE,
     ) {
         topPaint.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
         topPaint.textAlign = Paint.Align.LEFT
         topPaint.color = topColor
-        topPaint.textSize = WidgetCanvasUtils.computeFitTextSize(topText, topPaint, maxW, topSize, topSize * 0.70f)
-        val tFm = topPaint.fontMetrics
+        var tSz = WidgetCanvasUtils.computeFitTextSize(topText, topPaint, maxW, topSize, topSize * 0.68f)
+        var sSz = WidgetCanvasUtils.computeFitTextSize(subText, subPaint, maxW, subSize, subSize * 0.70f)
+        topPaint.textSize = tSz
+        subPaint.textSize = sSz
+        var tFm = topPaint.fontMetrics
+        var sFm = subPaint.fontMetrics
+        val gap = 1f * d
+        val total = (tFm.descent - tFm.ascent) + (sFm.descent - sFm.ascent) + gap
+        if (total > maxH && total > 0f) {
+            val scale = (maxH / total).coerceIn(0.65f, 1f)
+            tSz *= scale
+            sSz *= scale
+            topPaint.textSize = tSz
+            subPaint.textSize = sSz
+            tFm = topPaint.fontMetrics
+            sFm = subPaint.fontMetrics
+        }
         val tH = tFm.descent - tFm.ascent
-
-        subPaint.textSize = WidgetCanvasUtils.computeFitTextSize(subText, subPaint, maxW, subSize, subSize * 0.72f)
-        val sFm = subPaint.fontMetrics
         val sH = sFm.descent - sFm.ascent
-
-        val topY = cy - (tH + sH + 1f * d) / 2f
+        val topY = cy - (tH + sH + gap) / 2f
         canvas.drawText(WidgetCanvasUtils.fitTextWithEllipsis(topText, topPaint, maxW), x, topY - tFm.ascent, topPaint)
-        canvas.drawText(WidgetCanvasUtils.fitTextWithEllipsis(subText, subPaint, maxW), x, topY + tH + 1f * d - sFm.ascent, subPaint)
+        canvas.drawText(WidgetCanvasUtils.fitTextWithEllipsis(subText, subPaint, maxW), x, topY + tH + gap - sFm.ascent, subPaint)
     }
 
     private fun buildMetrics(

@@ -164,7 +164,7 @@ abstract class BaseVitalsWidgetProvider(
             defaultWidthDp = 156f,
             defaultHeightDp = 58f,
         ) { boxW, boxH ->
-            val bitmap = VitalsRenderer.render(
+            val rendered = VitalsRenderer.renderWithBounds(
                 context = context,
                 themeStyle = themeStyle,
                 widgetId = widgetId,
@@ -187,8 +187,20 @@ abstract class BaseVitalsWidgetProvider(
             )
 
             RemoteViews(context.packageName, R.layout.vitals_canvas_widget).apply {
-                setImageViewBitmap(R.id.vitals_canvas_image, bitmap)
-                setOnClickPendingIntent(R.id.vitals_canvas_root, clickPi)
+                setImageViewBitmap(R.id.vitals_canvas_image, rendered.bitmap)
+                setViewPadding(
+                    R.id.vitals_touch_overlay,
+                    rendered.padLeftPx,
+                    rendered.padTopPx,
+                    rendered.padRightPx,
+                    rendered.padBottomPx,
+                )
+                setInt(
+                    R.id.vitals_touch_overlay,
+                    "setBackgroundResource",
+                    if (rendered.isPill) R.drawable.widget_pill_ripple else R.drawable.widget_card_ripple,
+                )
+                setOnClickPendingIntent(R.id.vitals_touch_overlay, clickPi)
             }
         }
     }
