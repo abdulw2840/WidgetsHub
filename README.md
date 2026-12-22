@@ -32,17 +32,17 @@ Every core widget ships in **four visual styles**:
 
 ## Previews
 
-| 1. Ringer Mode (2×1) | 2. Weather Pills (2×1) | 3. Weather Forecast Cards (2×2+) |
+| Monochrome & Analog Clock | Material You (Emerald) | Material You (Amber) |
 | :---: | :---: | :---: |
-| <img src="docs/previews/ringer-mode.jpg" width="260" alt="Ringer Mode Widgets" /> | <img src="docs/previews/weather-pills.jpg" width="260" alt="Weather Pill Widgets" /> | <img src="docs/previews/weather-forecast.png" width="260" alt="Weather Forecast Cards" /> |
+| <img src="docs/previews/analog-dark-setup.jpg" width="260" alt="Monochrome Analog Clock Setup" /> | <img src="docs/previews/material-you-green.jpg" width="260" alt="Material You Emerald Setup" /> | <img src="docs/previews/material-you-amber.jpg" width="260" alt="Material You Amber Setup" /> |
 
-| 4. Boost & Clean (2×1 · Circle · Card) | 5. System Info Dashboard (2×2 · 4×2) | 6. Quick Toggles (3×1 · 2×2 Card) |
-| :---: | :---: | :---: |
-| <img src="docs/previews/boost-clean.jpg" width="260" alt="Boost and Clean Widgets" /> | <img src="docs/previews/system-info.jpg" width="260" alt="System Info Widgets" /> | <img src="docs/previews/quick-toggles.png" width="260" alt="Quick Toggles Widgets" /> |
+| System Info & Weather Forecast (Liquid Glass) | Boost & Clean Card + Dashboard (Liquid Glass) |
+| :---: | :---: |
+| <img src="docs/previews/system-info.jpg" width="260" alt="Liquid Glass System Info and Weather Forecast" /> | <img src="docs/previews/boost-clean.jpg" width="260" alt="Liquid Glass Boost and Clean Card with System Info and Weather" /> |
 
-| 7. Focus Timer (2×1 · Circle · Card) | 8. Digital & Analog Clocks | |
+| Weather Settings | Boost & Clean Settings | System Info Settings |
 | :---: | :---: | :---: |
-| <img src="docs/previews/focus-timer.jpg" width="260" alt="Focus Timer Widgets" /> | <img src="docs/previews/clocks.jpg" width="260" alt="Digital and Analog Clocks" /> | |
+| <img src="docs/previews/settings-weather.jpg" width="260" alt="Weather Settings" /> | <img src="docs/previews/settings-boost.jpg" width="260" alt="Boost and Clean Settings" /> | <img src="docs/previews/settings-system-info.jpg" width="260" alt="System Info Settings" /> |
 
 ---
 
