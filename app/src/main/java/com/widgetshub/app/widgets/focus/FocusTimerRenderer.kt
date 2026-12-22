@@ -37,6 +37,7 @@ object FocusTimerRenderer {
         val chronoPadRightPx: Int,
         val chronoPadBottomPx: Int,
         val touchIsVertical: Boolean,
+        val isCircle: Boolean = false,
     )
 
     fun render(
@@ -51,7 +52,7 @@ object FocusTimerRenderer {
         maxDimPx: Int = 960,
     ): RenderedFocus {
         val isCircle = WidgetPrefs.getFocusShape(context, widgetId) == WidgetPrefs.SHAPE_CIRCLE
-        val isSquare = !isCircle && boxHeightDp >= 96f
+        val isSquare = !isCircle && boxHeightDp >= 96f && boxWidthDp < boxHeightDp * 1.45f
 
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
@@ -161,6 +162,7 @@ object FocusTimerRenderer {
             chronoPadRightPx = ((bmpW - chronoRect.right) * invScale).roundToInt().coerceAtLeast(0),
             chronoPadBottomPx = ((bmpH - chronoRect.bottom) * invScale).roundToInt().coerceAtLeast(0),
             touchIsVertical = touchVertical,
+            isCircle = isCircle,
         )
     }
 
@@ -395,22 +397,71 @@ object FocusTimerRenderer {
             canvas.drawText(phaseLabel, cx, cy - ringR * 0.56f - (lFm.ascent + lFm.descent) / 2f, p)
         }
 
-        val timePx = (r * 0.42f).coerceIn(11f * d, 24f * d)
-        outChronoRect.set(cx - innerW / 2f, cy - r * 0.28f, cx + innerW / 2f, cy + r * 0.28f)
+        val timePx = (r * 0.36f).coerceIn(10f * d, 24f * d)
+        val timeCy = cy - r * 0.06f
+        outChronoRect.set(cx - innerW / 2f, cy - r * 0.28f, cx + innerW / 2f, cy + r * 0.16f)
 
         if (!state.running) {
             p.color = surface.primaryText
             p.textSize = WidgetCanvasUtils.computeFitTextSize(timeText, p, innerW, timePx, 9f * d)
             val tFm = p.fontMetrics
-            canvas.drawText(timeText, cx, cy - (tFm.ascent + tFm.descent) / 2f, p)
+            canvas.drawText(timeText, cx, timeCy - (tFm.ascent + tFm.descent) / 2f, p)
         }
 
-        if (r >= 26f * d) {
-            drawPlayPauseGlyph(canvas, cx, cy + ringR * 0.56f, (r * 0.26f).coerceIn(8f * d, 15f * d), accent, state.running, d, scratch)
+        if (r >= 22f * d) {
+            val btnR = (r * 0.21f).coerceIn(5.2f * d, 14f * d)
+            val btnGap = (r * 0.12f).coerceIn(3f * d, 8f * d)
+            val btnY = cy + ringR * 0.50f
+            val playCx = cx - btnGap / 2f - btnR
+            val resetCx = cx + btnGap / 2f + btnR
+
+            val playFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(accent, 224) else accent
+            if (surface.isLiquidGlass) {
+                val playRect = RectF(playCx - btnR, btnY - btnR, playCx + btnR, btnY + btnR)
+                WidgetCanvasUtils.drawInnerGlassPill(canvas, playRect, btnR, playFill, surface, d, scratch)
+            } else {
+                scratch.fillPaint.shader = null
+                scratch.fillPaint.color = playFill
+                canvas.drawCircle(playCx, btnY, btnR, scratch.fillPaint)
+            }
+            val glyphOnAccent = surface.palette?.onPrimary
+                ?: if (ColorUtils.calculateLuminance(playFill) > 0.55) Color.rgb(20, 22, 26) else Color.WHITE
+            drawPlayPauseGlyph(canvas, playCx, btnY, btnR * 1.15f, glyphOnAccent, state.running, d, scratch)
+
+            if (surface.isLiquidGlass) {
+                val resetRect = RectF(resetCx - btnR, btnY - btnR, resetCx + btnR, btnY + btnR)
+                WidgetCanvasUtils.drawInnerGlassPill(canvas, resetRect, btnR, surface.surfaceVariant, surface, d, scratch)
+            } else {
+                scratch.fillPaint.shader = null
+                scratch.fillPaint.color = surface.surfaceVariant
+                canvas.drawCircle(resetCx, btnY, btnR, scratch.fillPaint)
+            }
+            val isResettable = state.running || state.remainingMs < state.totalMs - 1000L
+            if (isResettable) {
+                WidgetCanvasUtils.drawVectorIcon(
+                    canvas = canvas,
+                    srcPath = WidgetCanvasUtils.PATH_RESET_ARROWS,
+                    cx = resetCx,
+                    cy = btnY,
+                    sizePx = btnR * 1.05f,
+                    color = surface.primaryText,
+                    scratch = scratch,
+                )
+            } else {
+                p.textAlign = Paint.Align.CENTER
+                p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
+                p.color = surface.primaryText
+                p.textSize = (btnR * 0.72f).coerceIn(6.2f * d, 11f * d)
+                WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
+                val mFm = p.fontMetrics
+                canvas.drawText("${state.presetMinutes}m", resetCx, btnY - (mFm.ascent + mFm.descent) / 2f, p)
+            }
+        } else if (r >= 18f * d) {
+            drawPlayPauseGlyph(canvas, cx, cy + ringR * 0.48f, (r * 0.26f).coerceIn(8f * d, 12f * d), accent, state.running, d, scratch)
         }
 
         canvas.restore()
-        return (timePx / d).coerceIn(11f, 26f)
+        return (timePx / d).coerceIn(10f, 26f)
     }
 
     private fun renderSquareCard(

@@ -453,14 +453,19 @@ object WidgetPrefs {
 
     fun getFocusShape(context: Context, widgetId: Int = -1): Int {
         val sp = prefs(context)
-        val fallback = sp.getInt("focus_shape_mode", SHAPE_AUTO)
-        return if (widgetId > 0) sp.getInt("focus_shape_mode_$widgetId", fallback) else fallback
+        return if (widgetId > 0) {
+            sp.getInt("focus_shape_mode_$widgetId", SHAPE_AUTO)
+        } else {
+            sp.getInt("focus_shape_mode", SHAPE_AUTO)
+        }
     }
 
     fun setFocusShape(context: Context, shape: Int, widgetId: Int = -1) {
-        val editor = prefs(context).edit().putInt("focus_shape_mode", shape)
+        val editor = prefs(context).edit()
         if (widgetId > 0) {
             editor.putInt("focus_shape_mode_$widgetId", shape)
+        } else {
+            editor.putInt("focus_shape_mode", shape)
         }
         editor.apply()
     }

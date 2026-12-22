@@ -125,10 +125,10 @@ abstract class BaseFocusTimerWidgetProvider(
                 maxDimPx = maxDimPx,
             )
 
-            val layoutRes = if (rendered.touchIsVertical) {
-                R.layout.focus_timer_card_widget
-            } else {
-                R.layout.focus_timer_pill_widget
+            val layoutRes = when {
+                rendered.isCircle -> R.layout.focus_timer_circle_widget
+                rendered.touchIsVertical -> R.layout.focus_timer_card_widget
+                else -> R.layout.focus_timer_pill_widget
             }
 
             RemoteViews(context.packageName, layoutRes).apply {
@@ -155,10 +155,11 @@ abstract class BaseFocusTimerWidgetProvider(
                     )
                 }
 
-                setOnClickPendingIntent(
-                    R.id.btn_focus_toggle,
-                    clickPi(context, ACTION_FOCUS_TOGGLE, widgetId, widgetId * 10 + 7),
-                )
+                val togglePi = clickPi(context, ACTION_FOCUS_TOGGLE, widgetId, widgetId * 10 + 7)
+                setOnClickPendingIntent(R.id.btn_focus_toggle, togglePi)
+                if (rendered.isCircle) {
+                    setOnClickPendingIntent(R.id.btn_focus_toggle_alt, togglePi)
+                }
                 setOnClickPendingIntent(
                     R.id.btn_focus_reset,
                     clickPi(context, ACTION_FOCUS_RESET, widgetId, widgetId * 10 + 8),
