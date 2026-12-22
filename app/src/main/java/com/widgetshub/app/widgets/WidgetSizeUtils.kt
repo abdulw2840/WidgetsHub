@@ -2,6 +2,7 @@ package com.widgetshub.app.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
@@ -79,6 +80,37 @@ object WidgetSizeUtils {
         } else {
             portraitViews
         }
+    }
+
+    /**
+     * Builds a single RemoteViews sized for the launcher's current orientation (half the bitmap
+     * memory and Binder IPC of a portrait+landscape map). Used during interactive tap commits so
+     * taps feel instant; background/rotation updates continue using [buildResponsiveRemoteViews].
+     */
+    fun buildActiveOrientationRemoteViews(
+        context: Context,
+        options: Bundle?,
+        defaultWidthDp: Float,
+        defaultHeightDp: Float,
+        builder: (boxWidthDp: Float, boxHeightDp: Float) -> RemoteViews,
+    ): RemoteViews {
+        val isLandscape = context.resources.configuration.orientation ==
+            Configuration.ORIENTATION_LANDSCAPE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            val rawSizes = options?.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            val valid = rawSizes.orEmpty().filter { it.width >= 28f && it.height >= 28f }
+            if (valid.isNotEmpty()) {
+                val chosen = if (isLandscape) {
+                    valid.maxByOrNull { it.width / it.height }
+                } else {
+                    valid.minByOrNull { it.width / it.height }
+                } ?: valid[0]
+                return builder(chosen.width, chosen.height)
+            }
+        }
+        val (boxW, boxH) = resolveOrientationBoxDp(options, isLandscape, defaultWidthDp, defaultHeightDp)
+        return builder(boxW, boxH)
     }
 
     /**

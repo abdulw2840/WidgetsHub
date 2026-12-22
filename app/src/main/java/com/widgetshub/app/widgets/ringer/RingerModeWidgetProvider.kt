@@ -96,6 +96,7 @@ abstract class BaseRingerModeWidgetProvider(
             iconAnimProgress: Float = 1f,
             maxDimPx: Int = 960,
             onlyWidgetId: Int? = null,
+            onlyActiveOrientation: Boolean = false,
         ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
@@ -106,8 +107,27 @@ abstract class BaseRingerModeWidgetProvider(
                 ids.forEach { id ->
                     if (onlyWidgetId != null && id != onlyWidgetId) return@forEach
                     val options = manager.getAppWidgetOptions(id)
-                    manager.updateAppWidget(
-                        id,
+                    val views = if (onlyActiveOrientation) {
+                        WidgetSizeUtils.buildActiveOrientationRemoteViews(
+                            context = app,
+                            options = options,
+                            defaultWidthDp = 156f,
+                            defaultHeightDp = 58f,
+                        ) { boxW, boxH ->
+                            buildSingleRemoteViews(
+                                context = app,
+                                widgetId = id,
+                                themeStyle = style,
+                                boxWidthDp = boxW,
+                                boxHeightDp = boxH,
+                                activeIndex = index,
+                                thumbPos = pos,
+                                thumbScale = thumbScale,
+                                iconAnimProgress = iconAnimProgress,
+                                maxDimPx = maxDimPx,
+                            )
+                        }
+                    } else {
                         buildResponsiveViews(
                             context = app,
                             widgetId = id,
@@ -118,8 +138,9 @@ abstract class BaseRingerModeWidgetProvider(
                             thumbScale = thumbScale,
                             iconAnimProgress = iconAnimProgress,
                             maxDimPx = maxDimPx,
-                        ),
-                    )
+                        )
+                    }
+                    manager.updateAppWidget(id, views)
                 }
             }
         }

@@ -136,7 +136,18 @@ object WidgetCanvasUtils {
         workPath.fillType = Path.FillType.WINDING
     }
 
-    /** Samples system wallpaper luminance & primary hue without storage permission (API 27+). */
+    @Volatile
+    private var cachedWpHint: WallpaperVisualHint? = null
+
+    @Volatile
+    private var cachedWpHintElapsedMs: Long = 0L
+
+    fun invalidateWallpaperHintCache() {
+        cachedWpHint = null
+        cachedWpHintElapsedMs = 0L
+    }
+
+    /** Samples system wallpaper luminance & primary hue without storage permission (API 27+), cached for 30s. */
     fun resolveWallpaperHint(
         context: Context,
         isDarkFallback: Boolean = WidgetMaterialYouPalette.isNightMode(context),
@@ -144,6 +155,10 @@ object WidgetCanvasUtils {
         val defaultLum = if (isDarkFallback) 0.14f else 0.84f
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
             return WallpaperVisualHint(!isDarkFallback, defaultLum, Color.TRANSPARENT)
+        }
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        cachedWpHint?.let { cached ->
+            if (nowMs - cachedWpHintElapsedMs < 30_000L) return cached
         }
         val colors = runCatching {
             WallpaperManager.getInstance(context.applicationContext)
@@ -169,7 +184,10 @@ object WidgetCanvasUtils {
             isLightWallpaper = supportsDarkText || effectiveLum > 0.48f,
             luminance = effectiveLum,
             tintArgb = primaryArgb,
-        )
+        ).also {
+            cachedWpHint = it
+            cachedWpHintElapsedMs = nowMs
+        }
     }
 
     /** Computes adaptive primary & secondary text colors for XML views like Google Sans Clock. */

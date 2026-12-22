@@ -97,6 +97,7 @@ abstract class BaseQuickTogglesWidgetProvider(
             iconEased: Float = 1f,
             maxDimPx: Int = 960,
             onlyWidgetId: Int? = null,
+            onlyActiveOrientation: Boolean = false,
         ) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app) ?: return
@@ -106,8 +107,28 @@ abstract class BaseQuickTogglesWidgetProvider(
                 ids.forEach { id ->
                     if (onlyWidgetId != null && id != onlyWidgetId) return@forEach
                     val options = manager.getAppWidgetOptions(id)
-                    manager.updateAppWidget(
-                        id,
+                    val views = if (onlyActiveOrientation) {
+                        WidgetSizeUtils.buildActiveOrientationRemoteViews(
+                            context = app,
+                            options = options,
+                            defaultWidthDp = 156f,
+                            defaultHeightDp = 58f,
+                        ) { boxW, boxH ->
+                            buildSingleRemoteViews(
+                                context = app,
+                                widgetId = id,
+                                themeStyle = style,
+                                boxWidthDp = boxW,
+                                boxHeightDp = boxH,
+                                state = state,
+                                animSlot = animSlot,
+                                animProgress = animProgress,
+                                slotScale = slotScale,
+                                iconEased = iconEased,
+                                maxDimPx = maxDimPx,
+                            )
+                        }
+                    } else {
                         buildResponsiveViews(
                             context = app,
                             widgetId = id,
@@ -119,8 +140,9 @@ abstract class BaseQuickTogglesWidgetProvider(
                             slotScale = slotScale,
                             iconEased = iconEased,
                             maxDimPx = maxDimPx,
-                        ),
-                    )
+                        )
+                    }
+                    manager.updateAppWidget(id, views)
                 }
             }
         }
@@ -141,13 +163,41 @@ abstract class BaseQuickTogglesWidgetProvider(
             defaultWidthDp = 156f,
             defaultHeightDp = 58f,
         ) { boxW, boxH ->
+            buildSingleRemoteViews(
+                context = context,
+                widgetId = widgetId,
+                themeStyle = themeStyle,
+                boxWidthDp = boxW,
+                boxHeightDp = boxH,
+                state = state,
+                animSlot = animSlot,
+                animProgress = animProgress,
+                slotScale = slotScale,
+                iconEased = iconEased,
+                maxDimPx = maxDimPx,
+            )
+        }
+
+        private fun buildSingleRemoteViews(
+            context: Context,
+            widgetId: Int,
+            themeStyle: WidgetThemeStyle,
+            boxWidthDp: Float,
+            boxHeightDp: Float,
+            state: QuickTogglesController.ToggleState,
+            animSlot: Int = -1,
+            animProgress: Float = 1f,
+            slotScale: Float = 1f,
+            iconEased: Float = 1f,
+            maxDimPx: Int = 960,
+        ): RemoteViews {
             val rendered = QuickTogglesRenderer.render(
                 context = context,
                 themeStyle = themeStyle,
                 widgetId = widgetId,
                 state = state,
-                boxWidthDp = boxW,
-                boxHeightDp = boxH,
+                boxWidthDp = boxWidthDp,
+                boxHeightDp = boxHeightDp,
                 animSlot = animSlot,
                 animProgress = animProgress,
                 slotScale = slotScale,
@@ -181,7 +231,7 @@ abstract class BaseQuickTogglesWidgetProvider(
                 }
             }
 
-            RemoteViews(context.packageName, layoutRes).apply {
+            return RemoteViews(context.packageName, layoutRes).apply {
                 setImageViewBitmap(R.id.toggles_canvas_image, rendered.bitmap)
                 setViewPadding(
                     R.id.toggles_touch_overlay,

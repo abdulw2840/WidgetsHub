@@ -153,7 +153,10 @@ class WidgetsHubApp : Application() {
                     }
                 }
 
-                Intent.ACTION_CONFIGURATION_CHANGED -> refreshAllVisualWidgets()
+                Intent.ACTION_CONFIGURATION_CHANGED -> {
+                    com.widgetshub.app.widgets.WidgetCanvasUtils.invalidateWallpaperHintCache()
+                    refreshAllVisualWidgets()
+                }
             }
         }
     }
@@ -202,7 +205,10 @@ class WidgetsHubApp : Application() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             runCatching {
                 WallpaperManager.getInstance(this).addOnColorsChangedListener(
-                    { _, _ -> refreshAllVisualWidgets() },
+                    { _, _ ->
+                        com.widgetshub.app.widgets.WidgetCanvasUtils.invalidateWallpaperHintCache()
+                        refreshAllVisualWidgets()
+                    },
                     mainHandler,
                 )
             }

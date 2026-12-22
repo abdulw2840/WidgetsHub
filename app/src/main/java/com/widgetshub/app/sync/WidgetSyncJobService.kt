@@ -41,7 +41,10 @@ class WidgetSyncJobService : JobService() {
             JOB_RINGER_URI -> {
                 serviceScope.launch {
                     try {
-                        if (!RingerModeController.isAnimating()) {
+                        val currentIndex = RingerModeController.getCurrentIndex(applicationContext)
+                        if (!RingerModeController.isAnimating() &&
+                            !RingerModeController.wasJustApplied(currentIndex)
+                        ) {
                             WidgetRenderExecutor.runRender {
                                 BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
                             }

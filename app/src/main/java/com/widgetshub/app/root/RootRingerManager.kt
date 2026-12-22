@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -29,8 +30,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Manages a single reusable UID-0 [RootRingerService] binding via libsu with liveness checks,
- * proper unbinding, and bounded timeouts so idle wakes never leak binders or stall broadcasts.
+ * Manages privileged root actions for WidgetsHub:
+ * - Fast persistent `Shell.cmd(...)` path for allowlisted 1-shot commands (`cmd audio`, `settings`)
+ *   so background BroadcastReceivers never stall waiting on `RootService.bind()` (which can time out
+ *   from background on Android 15/16 + KernelSU).
+ * - Single reusable UID-0 [RootRingerService] binding with liveness checks, proper unbinding, and
+ *   a cooldown window after failed binds.
  * Never probes `su` implicitly in the background.
  */
 class RootRingerManager private constructor(private val appContext: Context) {
@@ -54,6 +59,9 @@ class RootRingerManager private constructor(private val appContext: Context) {
     @Volatile
     private var sessionRootDenied: Boolean = false
 
+    @Volatile
+    private var bindCooldownUntilElapsedMs: Long = 0L
+
     /** Non-intrusive check: returns null if root has not been probed yet. */
     fun getCachedRootState(): Boolean? = Shell.isAppGrantedRoot()
 
@@ -68,6 +76,9 @@ class RootRingerManager private constructor(private val appContext: Context) {
     suspend fun requestOrCheckRoot(explicitUserProbe: Boolean = false): Boolean =
         withContext(Dispatchers.IO) {
             rootCheckMutex.withLock {
+                if (explicitUserProbe) {
+                    bindCooldownUntilElapsedMs = 0L
+                }
                 if (!explicitUserProbe && sessionRootDenied && !WidgetPrefs.wasRootKnownGranted(appContext)) {
                     return@withLock false
                 }
@@ -81,7 +92,7 @@ class RootRingerManager private constructor(private val appContext: Context) {
                 }
 
                 // Bounded shell lookup so a stalled root daemon after idle cannot trigger ANR.
-                val shellResult: Boolean? = withTimeoutOrNull(2200L) {
+                val shellResult: Boolean? = withTimeoutOrNull(1800L) {
                     scope.async(Dispatchers.IO) {
                         runCatching { Shell.getShell().isRoot }.getOrDefault(false)
                     }.await()
@@ -92,12 +103,11 @@ class RootRingerManager private constructor(private val appContext: Context) {
                     return@withLock true
                 }
 
-                // Only reset cached shell if the lookup actually returned false (not if it hung).
                 if (shellResult == false) {
                     runCatching { Shell.getCachedShell()?.close() }
                 }
 
-                val suResult: Boolean? = withTimeoutOrNull(2400L) {
+                val suResult: Boolean? = withTimeoutOrNull(2000L) {
                     probeSuDirectWithTimeout()
                 }
                 when (suResult) {
@@ -108,7 +118,6 @@ class RootRingerManager private constructor(private val appContext: Context) {
                     }
 
                     false -> {
-                        // Definitive denial or su missing.
                         sessionRootDenied = true
                         WidgetPrefs.setRootKnownGranted(appContext, false)
                         invalidateService(null)
@@ -116,7 +125,6 @@ class RootRingerManager private constructor(private val appContext: Context) {
                     }
 
                     null -> {
-                        // Transient timeout (e.g., cold wake from Doze): never erase prior grant.
                         if (explicitUserProbe) {
                             sessionRootDenied = true
                             WidgetPrefs.setRootKnownGranted(appContext, false)
@@ -134,7 +142,7 @@ class RootRingerManager private constructor(private val appContext: Context) {
             process = ProcessBuilder("su", "-c", "id")
                 .redirectErrorStream(true)
                 .start()
-            if (process.waitFor(2100L, TimeUnit.MILLISECONDS)) {
+            if (process.waitFor(1800L, TimeUnit.MILLISECONDS)) {
                 process.inputStream.bufferedReader().use { it.readText() }
                 process.exitValue() == 0
             } else {
@@ -153,8 +161,39 @@ class RootRingerManager private constructor(private val appContext: Context) {
         }
     }
 
-    suspend fun setRingerModeInternal(mode: Int): Boolean =
-        withRootService("setRingerMode", 2200L, false) { it.setRingerModeInternal(mode) }
+    /**
+     * Switches ringer mode via the fastest working root backend:
+     * 1. Already-connected RootService Binder (~2ms)
+     * 2. Persistent libsu root shell `cmd audio set-ringer-mode` (~10ms, avoids background bind hang)
+     * 3. RootService bind fallback (only when not on cooldown)
+     */
+    suspend fun setRingerModeInternal(mode: Int): Boolean = withContext(Dispatchers.IO) {
+        val modeArg = when (mode) {
+            AudioManager.RINGER_MODE_SILENT -> "SILENT"
+            AudioManager.RINGER_MODE_VIBRATE -> "VIBRATE"
+            AudioManager.RINGER_MODE_NORMAL -> "NORMAL"
+            else -> return@withContext false
+        }
+
+        // 1. Live Binder if already connected.
+        val live = boundConnection
+        if (live != null && isBinderHealthy(live.service)) {
+            val ok = runCatching { live.service.setRingerModeInternal(mode) }.getOrDefault(false)
+            if (ok) return@withContext true
+            invalidateService(live)
+        }
+
+        // 2. Fast persistent root shell command (no app_process spawn or background broadcast).
+        if (requestOrCheckRoot()) {
+            val shellOk = runShellAllowlisted("cmd audio set-ringer-mode $modeArg", 1200L)
+            if (shellOk) return@withContext true
+        } else {
+            return@withContext false
+        }
+
+        // 3. RootService fallback only if not cooling down from a recent bind timeout.
+        withRootService("setRingerMode", 1400L, false) { it.setRingerModeInternal(mode) }
+    }
 
     suspend fun cleanJunkAndBoost(): Bundle? =
         withRootService("cleanJunkAndBoost", 4200L, null) { it.cleanJunkAndBoost() }
@@ -162,10 +201,44 @@ class RootRingerManager private constructor(private val appContext: Context) {
     suspend fun readHardwareVitals(): Bundle? =
         withRootService("readHardwareVitals", 1600L, null) { it.readHardwareVitals() }
 
-    suspend fun setSystemIntSetting(key: String, value: Int): Boolean =
-        withRootService("setSystemIntSetting", 2000L, false) {
-            it.setSystemIntSetting(key, value)
+    suspend fun setSystemIntSetting(key: String, value: Int): Boolean = withContext(Dispatchers.IO) {
+        val clamped = when (key) {
+            "accelerometer_rotation" -> if (value == 0) 0 else 1
+            "screen_off_timeout" -> value.coerceIn(15_000, 1_800_000)
+            else -> return@withContext false
         }
+
+        val live = boundConnection
+        if (live != null && isBinderHealthy(live.service)) {
+            val ok = runCatching { live.service.setSystemIntSetting(key, clamped) }.getOrDefault(false)
+            if (ok) return@withContext true
+            invalidateService(live)
+        }
+
+        if (requestOrCheckRoot()) {
+            val shellOk = runShellAllowlisted("settings put system $key $clamped", 1000L)
+            if (shellOk) return@withContext true
+        } else {
+            return@withContext false
+        }
+
+        withRootService("setSystemIntSetting", 1400L, false) {
+            it.setSystemIntSetting(key, clamped)
+        }
+    }
+
+    private suspend fun runShellAllowlisted(cmd: String, timeoutMs: Long): Boolean {
+        return withTimeoutOrNull(timeoutMs) {
+            scope.async(Dispatchers.IO) {
+                runCatching {
+                    val shell = Shell.getCachedShell()?.takeIf { it.isAlive && it.isRoot }
+                        ?: Shell.getShell().takeIf { it.isRoot }
+                        ?: return@runCatching false
+                    shell.newJob().add(cmd).exec().isSuccess
+                }.getOrDefault(false)
+            }.await()
+        } ?: false
+    }
 
     private suspend inline fun <T> withRootService(
         @Suppress("UNUSED_PARAMETER") tag: String,
@@ -173,38 +246,43 @@ class RootRingerManager private constructor(private val appContext: Context) {
         fallback: T,
         crossinline call: (IRootRingerService) -> T,
     ): T = withContext(Dispatchers.IO) {
-        val startMs = SystemClock.uptimeMillis()
-        if (!requestOrCheckRoot()) return@withContext fallback
-
-        var attempts = 0
-        while (attempts < 2) {
-            attempts++
-            var current: BoundConnection? = null
+        // Fast path: skip shell probe when the UID-0 binder is already live.
+        val existing = boundConnection
+        if (existing != null && isBinderHealthy(existing.service)) {
             try {
-                current = getService()
-                val service = current.service
-                val deferredCall = scope.async(Dispatchers.IO) { call(service) }
-                val result = withTimeoutOrNull(callTimeoutMs) {
-                    deferredCall.await()
-                }
-                if (result != null) {
-                    return@withContext result
-                }
-                // Timed out: drop the stuck connection and avoid burning another retry inside goAsync.
+                val deferredCall = scope.async(Dispatchers.IO) { call(existing.service) }
+                val res = withTimeoutOrNull(callTimeoutMs) { deferredCall.await() }
+                if (res != null) return@withContext res
                 deferredCall.cancel()
-                invalidateService(current)
+                invalidateService(existing)
                 return@withContext fallback
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: RemoteException) {
-                invalidateService(current)
-                if (SystemClock.uptimeMillis() - startMs > 3200L) {
-                    return@withContext fallback
-                }
+                invalidateService(existing)
             } catch (_: Throwable) {
-                invalidateService(current)
+                invalidateService(existing)
                 return@withContext fallback
             }
+        }
+
+        if (SystemClock.elapsedRealtime() < bindCooldownUntilElapsedMs) {
+            return@withContext fallback
+        }
+        if (!requestOrCheckRoot()) return@withContext fallback
+
+        var current: BoundConnection? = null
+        try {
+            current = getService()
+            val deferredCall = scope.async(Dispatchers.IO) { call(current.service) }
+            val result = withTimeoutOrNull(callTimeoutMs) { deferredCall.await() }
+            if (result != null) return@withContext result
+            deferredCall.cancel()
+            invalidateService(current)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            invalidateService(current)
         }
         fallback
     }
@@ -245,6 +323,9 @@ class RootRingerManager private constructor(private val appContext: Context) {
     }
 
     private suspend fun getService(): BoundConnection {
+        if (SystemClock.elapsedRealtime() < bindCooldownUntilElapsedMs) {
+            throw IllegalStateException("RootRingerService bind cooling down")
+        }
         var staleToUnbind: ServiceConnection? = null
         val deferred = bindMutex.withLock {
             val current = boundConnection
@@ -282,13 +363,12 @@ class RootRingerManager private constructor(private val appContext: Context) {
                 createdDeferred
             }
         }
-        if (staleToUnbind != null) {
-            unbindOnMain(staleToUnbind!!)
-        }
+        staleToUnbind?.let { unbindOnMain(it) }
 
-        return withTimeoutOrNull(2800L) {
+        return withTimeoutOrNull(1200L) {
             deferred.await()
         } ?: run {
+            bindCooldownUntilElapsedMs = SystemClock.elapsedRealtime() + BIND_COOLDOWN_MS
             bindMutex.withLock {
                 if (pendingBind === deferred) {
                     pendingBind = null
@@ -336,6 +416,7 @@ class RootRingerManager private constructor(private val appContext: Context) {
                 try {
                     RootService.bind(intent, connection)
                 } catch (t: Throwable) {
+                    bindCooldownUntilElapsedMs = SystemClock.elapsedRealtime() + BIND_COOLDOWN_MS
                     onDisconnected(connection)
                     if (cont.isActive) {
                         cont.resumeWithException(t)
@@ -346,6 +427,8 @@ class RootRingerManager private constructor(private val appContext: Context) {
     }
 
     companion object {
+        private const val BIND_COOLDOWN_MS = 60_000L
+
         @Volatile
         private var instance: RootRingerManager? = null
 

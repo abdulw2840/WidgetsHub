@@ -116,6 +116,7 @@ object QuickTogglesController {
                             slotScale = pressScale,
                             iconEased = easedT,
                             onlyWidgetId = if (rawT < 1f) targetWidgetId else null,
+                            onlyActiveOrientation = rawT < 1f,
                         )
                     }
                 }
