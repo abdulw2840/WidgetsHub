@@ -14,6 +14,7 @@ import androidx.core.view.updatePadding
 import androidx.lifecycle.coroutineScope
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.widgetshub.app.BuildConfig
 import com.widgetshub.app.R
@@ -51,18 +52,28 @@ class SettingsActivity : AppCompatActivity() {
         rowIcon.switch.visibility = View.VISIBLE
         rowIcon.switch.isChecked = LauncherIcon.isVisible(this)
         rowIcon.root.setOnClickListener { rowIcon.switch.toggle() }
+        var reverting = false
         rowIcon.switch.setOnCheckedChangeListener { button, checked ->
-            val ok = LauncherIcon.setVisible(this, checked)
-            if (!ok) {
-                button.isChecked = LauncherIcon.isVisible(this)
-                Snackbar.make(scroll, R.string.settings_icon_failed, Snackbar.LENGTH_LONG).show()
-                return@setOnCheckedChangeListener
+            if (reverting) return@setOnCheckedChangeListener
+            fun revert() {
+                reverting = true
+                button.isChecked = !checked
+                reverting = false
             }
-            Snackbar.make(
-                scroll,
-                if (checked) R.string.settings_icon_shown else R.string.settings_icon_hidden,
-                Snackbar.LENGTH_LONG,
-            ).show()
+            MaterialAlertDialogBuilder(this)
+                .setIcon(R.drawable.ic_ui_eye)
+                .setTitle(if (checked) R.string.settings_icon_show_title else R.string.settings_icon_hide_title)
+                .setMessage(if (checked) R.string.settings_icon_show_body else R.string.settings_icon_hide_body)
+                .setPositiveButton(if (checked) R.string.settings_icon_show_action else R.string.settings_icon_hide_action) { _, _ ->
+                    // On success Android restarts the app to refresh the launcher, so nothing runs after this.
+                    if (!LauncherIcon.setVisible(this, checked)) {
+                        revert()
+                        Snackbar.make(scroll, R.string.settings_icon_failed, Snackbar.LENGTH_LONG).show()
+                    }
+                }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> revert() }
+                .setOnCancelListener { revert() }
+                .show()
         }
 
         // Shared widget options

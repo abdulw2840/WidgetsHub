@@ -253,8 +253,12 @@
     <string name="settings_section_about">About</string>
     <string name="settings_icon_title">Show app icon</string>
     <string name="settings_icon_summary">Turn off to keep WidgetsHub out of your app drawer. Open it again from any widget\'s settings or from App info.</string>
-    <string name="settings_icon_hidden">Icon hidden. Long-press a widget and open its settings to come back here.</string>
-    <string name="settings_icon_shown">WidgetsHub is back in your app drawer. Some launchers take a moment to show it.</string>
+    <string name="settings_icon_hide_title">Hide the app icon?</string>
+    <string name="settings_icon_hide_body">WidgetsHub will close once so your launcher drops the icon right away. Your widgets keep working. To open the app again, long-press a widget, open its settings and tap Open app, or use App info.</string>
+    <string name="settings_icon_hide_action">Hide icon</string>
+    <string name="settings_icon_show_title">Show the app icon?</string>
+    <string name="settings_icon_show_body">WidgetsHub will close once so your launcher shows the icon right away. Open it again from the app drawer.</string>
+    <string name="settings_icon_show_action">Show icon</string>
     <string name="settings_icon_failed">Could not change the app icon on this device.</string>
     <string name="settings_haptics_summary">A light tap when you press a widget.</string>
     <string name="settings_theme_summary">Applies to every widget.</string>

@@ -19,18 +19,22 @@ object LauncherIcon {
         return state != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     }
 
-    /** Returns true when the launcher alias now matches [visible]. */
+    /**
+     * Shows or hides the drawer icon. The change is applied WITHOUT DONT_KILL_APP on purpose:
+     * Android then restarts the app and tells the launcher about the change right away. With
+     * DONT_KILL_APP the notification is deferred and many launchers keep showing a dead icon
+     * that opens App info. The app process ends as soon as this call succeeds.
+     */
     fun setVisible(context: Context, visible: Boolean): Boolean {
-        val pm = context.packageManager
         runCatching {
-            pm.setComponentEnabledSetting(
+            context.packageManager.setComponentEnabledSetting(
                 alias(context),
                 if (visible) {
                     PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 } else {
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED
                 },
-                PackageManager.DONT_KILL_APP,
+                0,
             )
         }
         return isVisible(context) == visible
