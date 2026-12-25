@@ -60,20 +60,30 @@ class SettingsActivity : AppCompatActivity() {
                 button.isChecked = !checked
                 reverting = false
             }
-            MaterialAlertDialogBuilder(this)
-                .setIcon(R.drawable.ic_ui_eye)
-                .setTitle(if (checked) R.string.settings_icon_show_title else R.string.settings_icon_hide_title)
-                .setMessage(if (checked) R.string.settings_icon_show_body else R.string.settings_icon_hide_body)
-                .setPositiveButton(if (checked) R.string.settings_icon_show_action else R.string.settings_icon_hide_action) { _, _ ->
-                    // On success Android restarts the app to refresh the launcher, so nothing runs after this.
-                    if (!LauncherIcon.setVisible(this, checked)) {
-                        revert()
-                        Snackbar.make(scroll, R.string.settings_icon_failed, Snackbar.LENGTH_LONG).show()
-                    }
+            fun apply() {
+                if (LauncherIcon.setVisible(this, checked)) {
+                    Snackbar.make(
+                        scroll,
+                        if (checked) R.string.settings_icon_shown else R.string.settings_icon_hidden,
+                        Snackbar.LENGTH_LONG,
+                    ).show()
+                } else {
+                    revert()
+                    Snackbar.make(scroll, R.string.settings_icon_failed, Snackbar.LENGTH_LONG).show()
                 }
-                .setNegativeButton(android.R.string.cancel) { _, _ -> revert() }
-                .setOnCancelListener { revert() }
-                .show()
+            }
+            if (checked) {
+                apply()
+            } else {
+                MaterialAlertDialogBuilder(this)
+                    .setIcon(R.drawable.ic_ui_eye)
+                    .setTitle(R.string.settings_icon_hide_title)
+                    .setMessage(R.string.settings_icon_hide_body)
+                    .setPositiveButton(R.string.settings_icon_hide_action) { _, _ -> apply() }
+                    .setNegativeButton(android.R.string.cancel) { _, _ -> revert() }
+                    .setOnCancelListener { revert() }
+                    .show()
+            }
         }
 
         // Shared widget options

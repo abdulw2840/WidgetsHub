@@ -222,6 +222,7 @@ class WidgetsHubApp : Application() {
         refreshAllVisualWidgets()
         startVitalsTickerIfNeeded()
         WidgetRenderExecutor.launchRender {
+            com.widgetshub.app.ui.LauncherIcon.reconcile(applicationContext)
             com.widgetshub.app.ui.WidgetPreviewPublisher.publishIfNeeded(applicationContext)
         }
     }

@@ -53,10 +53,15 @@
             </intent-filter>
         </activity>
 
-        <!-- App drawer icon. Settings → "Show app icon" turns this alias off to hide it. -->
+        <!--
+            App drawer icon. It is declared DISABLED on purpose: Android adds a dead "App info" icon for
+            any app whose launcher activity is declared enabled and later switched off by code, so the only
+            way to hide the icon for real is to switch this alias on (shown) or leave it at its default
+            (hidden). LauncherIcon.reconcile() turns it on at first run.
+        -->
         <activity-alias
             android:name=".ui.LauncherAlias"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/app_name"
             android:targetActivity=".ui.MainActivity">

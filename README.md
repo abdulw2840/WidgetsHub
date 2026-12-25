@@ -1,6 +1,6 @@
 # WidgetsHub
 
-**WidgetsHub** (`v2.1.1`) is a home screen widget suite with **30 widgets across 9 families**, sorted from **Basic** to **Advanced**, plus a clean **Material 3 Expressive** app to browse, preview and add them. No ads, no trackers, hardened local privacy. Prefer it out of sight? One switch hides the app icon from your app drawer.
+**WidgetsHub** (`v2.1.2`) is a home screen widget suite with **30 widgets across 9 families**, sorted from **Basic** to **Advanced**, plus a clean **Material 3 Expressive** app to browse, preview and add them. No ads, no trackers, hardened local privacy. Prefer it out of sight? One switch hides the app icon from your app drawer.
 
 Every core widget ships in **four visual styles**:
 - **Classic** — High-contrast hardware-inspired accents
@@ -97,10 +97,10 @@ Long-press any widget → **Settings** (or tap the tune button on a widget in th
 
 [![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=widgetshub)
 
-1. Get **WidgetsHub** via **Orion Store** above or download **`WidgetsHub-v2.1.1-release.apk`** from [GitHub Releases](../../releases/latest). It installs over any earlier version and keeps your widgets and settings.
+1. Get **WidgetsHub** via **Orion Store** above or download **`WidgetsHub-v2.1.2-release.apk`** from [GitHub Releases](../../releases/latest). It installs over any earlier version and keeps your widgets and settings.
 2. Install on Android 8.0+ (API 26–35).
 3. Open **WidgetsHub**, pick a widget and a style, tap **Add to home screen**. You can also long-press your home screen → **Widgets** → **WidgetsHub**.
-4. Want the icon gone? **Settings → Show app icon**. Reopen the app from any widget's settings or from App info.
+4. The app icon appears the first time WidgetsHub runs (for example when you add a widget). Want it gone? **Settings → Show app icon**. Reopen the app from any widget's settings or from App info.
 5. Later versions: WidgetsHub checks GitHub once a day while open and offers the update in the app (Settings → About to check now or turn it off).
 6. News, updates and support: [Telegram @filexFM](https://t.me/filexFM).
 
