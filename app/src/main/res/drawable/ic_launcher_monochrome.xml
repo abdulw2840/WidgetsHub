@@ -4,15 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- 2x2 Material You Bento Widget Grid silhouette -->
     <path
         android:fillColor="#FF000000"
         android:fillType="evenOdd"
-        android:pathData="
-            M33,25 L44,25 A8,8 0 0 1 52,33 L52,44 A8,8 0 0 1 44,52 L33,52 A8,8 0 0 1 25,44 L25,33 A8,8 0 0 1 33,25 Z
-            M69.5,25 A13.5,13.5 0 1 1 69.49,25 Z
-            M69.5,33.5 A5,5 0 1 0 69.51,33.5 Z
-            M33,56 L44,56 A8,8 0 0 1 52,64 L52,75 A8,8 0 0 1 44,83 L33,83 A8,8 0 0 1 25,75 L25,64 A8,8 0 0 1 33,56 Z
-            M64,56 L75,56 A8,8 0 0 1 83,64 L83,75 A8,8 0 0 1 75,83 L64,83 A8,8 0 0 1 56,75 L56,64 A8,8 0 0 1 64,56 Z" />
+        android:pathData="M33,24 H42 A9,9 0 0 1 51,33 V42 A9,9 0 0 1 42,51 H33 A9,9 0 0 1 24,42 V33 A9,9 0 0 1 33,24 Z M36.2,31.6 H38.8 V36.2 H43 V38.8 H36.2 Z"/>
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M57.0,37.5 A13.5,13.5 0 1 1 84.0,37.5 A13.5,13.5 0 1 1 57.0,37.5 Z M65.3,37.5 A5.2,5.2 0 1 1 75.7,37.5 A5.2,5.2 0 1 1 65.3,37.5 Z"/>
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M33,57 H42 A9,9 0 0 1 51,66 V75 A9,9 0 0 1 42,84 H33 A9,9 0 0 1 24,75 V66 A9,9 0 0 1 33,57 Z M29.1,70.5 A2.4,2.4 0 1 1 33.9,70.5 A2.4,2.4 0 1 1 29.1,70.5 Z M35.1,70.5 A2.4,2.4 0 1 1 39.9,70.5 A2.4,2.4 0 1 1 35.1,70.5 Z M41.1,70.5 A2.4,2.4 0 1 1 45.9,70.5 A2.4,2.4 0 1 1 41.1,70.5 Z"/>
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M66,57 H75 A9,9 0 0 1 84,66 V75 A9,9 0 0 1 75,84 H66 A9,9 0 0 1 57,75 V66 A9,9 0 0 1 66,57 Z M67.5,65.2 H73.5 A5.3,5.3 0 0 1 73.5,75.8 H67.5 A5.3,5.3 0 0 1 67.5,65.2 Z M69.9,70.5 A3.4,3.4 0 1 1 76.7,70.5 A3.4,3.4 0 1 1 69.9,70.5 Z"/>
 </vector>

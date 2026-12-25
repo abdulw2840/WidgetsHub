@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import android.os.Looper
 import android.view.View
@@ -155,6 +156,58 @@ class RenderShotsTest {
         Thread.sleep(500)
         settle()
         capture(activity.window.decorView, "sheet_weather")
+    }
+
+    /** The launcher icon in round, squircle and themed (monochrome) form, plus a 512px store icon. */
+    @Test
+    fun launcherIcon() {
+        val res = ctx.resources
+        val adaptive = androidx.core.content.res.ResourcesCompat.getDrawable(res, com.widgetshub.app.R.mipmap.ic_launcher, ctx.theme)
+            as android.graphics.drawable.AdaptiveIconDrawable
+        val size = 432
+        val sheet = Bitmap.createBitmap(size * 4 + 50, size + 20, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet)
+        canvas.drawColor(Color.rgb(24, 24, 28))
+        fun layer(i: Int, mask: Path?, d: android.graphics.drawable.Drawable?) {
+            canvas.save()
+            canvas.translate(10f + i * (size + 10f), 10f)
+            if (mask != null) canvas.clipPath(mask)
+            d?.setBounds(-size / 4 * 0 - (size * 18 / 108), -(size * 18 / 108), size + size * 18 / 108, size + size * 18 / 108)
+            d?.draw(canvas)
+            canvas.restore()
+        }
+        val circle = Path().apply { addCircle(size / 2f, size / 2f, size / 2f, Path.Direction.CW) }
+        val squircle = Path().apply { addRoundRect(0f, 0f, size.toFloat(), size.toFloat(), size * 0.30f, size * 0.30f, Path.Direction.CW) }
+        listOf(circle, squircle).forEachIndexed { i, m ->
+            layer(i, m, adaptive.background.constantState?.newDrawable()?.mutate())
+            layer(i, m, adaptive.foreground.constantState?.newDrawable()?.mutate())
+        }
+        // Themed icon: monochrome layer tinted on a tonal circle.
+        canvas.save()
+        canvas.translate(10f + 2 * (size + 10f), 10f)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(74, 68, 120) }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, p)
+        canvas.clipPath(circle)
+        adaptive.monochrome?.mutate()?.let {
+            it.setTint(Color.rgb(226, 220, 255))
+            it.setBounds(-(size * 18 / 108), -(size * 18 / 108), size + size * 18 / 108, size + size * 18 / 108)
+            it.draw(canvas)
+        }
+        canvas.restore()
+        // Full-bleed 512px store icon (rounded square), no mask scaling tricks.
+        val store = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        val sc = Canvas(store)
+        sc.clipPath(Path().apply { addRoundRect(0f, 0f, 512f, 512f, 512f * 0.22f, 512f * 0.22f, Path.Direction.CW) })
+        listOf(adaptive.background, adaptive.foreground).forEach { l ->
+            val dd = l.constantState?.newDrawable()?.mutate() ?: return@forEach
+            dd.setBounds(-(512 * 18 / 108), -(512 * 18 / 108), 512 + 512 * 18 / 108, 512 + 512 * 18 / 108)
+            dd.draw(sc)
+        }
+        save(store, "icon_store_512")
+        // Small size check (48 dp-ish) beside the large ones.
+        val small = Bitmap.createScaledBitmap(store, 96, 96, true)
+        canvas.drawBitmap(small, 10f + 3 * (size + 10f) + 40f, 10f + 40f, null)
+        save(sheet, "icon_preview")
     }
 
     private fun settle() {
