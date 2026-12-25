@@ -37,9 +37,13 @@ jobs:
       - name: Run Tests, Lint & Build Debug/Release APKs
         run: |
           chmod +x gradlew
-          # One retry for flaky dependency downloads (HTTP 429 from Maven Central).
-          ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease || \
-            (sleep 30 && ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease)
+          # Retry for flaky dependency downloads (HTTP 429 from Maven Central).
+          for attempt in 1 2 3; do
+            ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease && exit 0
+            echo "Build attempt $attempt failed, retrying in 60s"
+            sleep 60
+          done
+          exit 1
 
       # Widgets and app screens rendered by the Robolectric tests, to review the design without a phone.
       - name: Upload rendered screenshots

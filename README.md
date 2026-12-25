@@ -101,7 +101,8 @@ Long-press any widget → **Settings** (or tap the tune button on a widget in th
 2. Install on Android 8.0+ (API 26–35).
 3. Open **WidgetsHub**, pick a widget and a style, tap **Add to home screen**. You can also long-press your home screen → **Widgets** → **WidgetsHub**.
 4. Want the icon gone? **Settings → Show app icon**. Reopen the app from any widget's settings or from App info.
-5. News, updates and support: [Telegram @filexFM](https://t.me/filexFM).
+5. Later versions: WidgetsHub checks GitHub once a day while open and offers the update in the app (Settings → About to check now or turn it off).
+6. News, updates and support: [Telegram @filexFM](https://t.me/filexFM).
 
 ---
 
