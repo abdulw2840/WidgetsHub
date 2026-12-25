@@ -1,114 +1,129 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/config_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="20dp">
+    android:background="#66000000">
 
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/config_sheet"
+        style="@style/WH.SheetCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        app:cardCornerRadius="28dp"
-        app:cardElevation="6dp">
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_margin="8dp">
 
-        <ScrollView
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-            <LinearLayout
+            <include layout="@layout/include_config_header" />
+
+            <ScrollView
+                android:id="@+id/config_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="24dp">
+                android:layout_weight="1"
+                android:fadingEdgeLength="24dp"
+                android:requiresFadingEdge="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/toggles_config_title"
-                    android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="8dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="@string/ringer_config_theme"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/WH.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
 
-            <RadioGroup
-                android:id="@+id/rg_toggles_theme"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
 
-                <RadioButton
-                    android:id="@+id/rb_toggles_auto"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/theme_short_auto" />
+                            <TextView
+                                style="@style/WH.SectionLabel"
+                                android:text="@string/config_section_behaviour" />
 
-                <RadioButton
-                    android:id="@+id/rb_toggles_light"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/ringer_theme_light" />
+                            <TextView
+                                android:id="@+id/tv_toggles_status"
+                                style="@style/WH.Hint"
+                                android:layout_marginTop="10dp"
+                                android:drawablePadding="10dp"
+                                android:gravity="center_vertical"
+                                android:textAppearance="?attr/textAppearanceBodyMedium" />
 
-                <RadioButton
-                    android:id="@+id/rb_toggles_dark"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/ringer_theme_dark" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_toggles_write_access"
+                                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:text="@string/perm_toggles_grant_write"
+                                app:icon="@drawable/ic_ui_open" />
 
-            </RadioGroup>
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_toggles_haptics"
+                                style="@style/WH.Switch"
+                                android:text="@string/ringer_config_haptics" />
 
-            <include layout="@layout/include_widget_appearance" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switch_toggles_haptics"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="@string/ringer_config_haptics" />
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/WH.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
 
-            <TextView
-                android:id="@+id/tv_toggles_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:alpha="0.82"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_toggles_verify_root"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/perm_try_root" />
+                            <TextView
+                                style="@style/WH.SectionLabel"
+                                android:text="@string/config_section_theme" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_toggles_write_access"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/perm_toggles_grant_write" />
+                            <TextView
+                                style="@style/WH.FieldLabel"
+                                android:text="@string/config_theme_label" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_toggles_save"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/save_and_apply" />
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_toggles_theme"
+                                style="@style/WH.Segments">
 
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_toggles_auto"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/theme_short_auto" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_toggles_light"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/ringer_theme_light" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_toggles_dark"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/ringer_theme_dark" />
+
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <include layout="@layout/include_widget_appearance" />
+
+                </LinearLayout>
+            </ScrollView>
+
+            <include layout="@layout/include_config_footer" />
         </LinearLayout>
-
-        </ScrollView>
-
     </com.google.android.material.card.MaterialCardView>
-
 </FrameLayout>

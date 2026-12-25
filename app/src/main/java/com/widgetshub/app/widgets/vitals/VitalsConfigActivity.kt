@@ -1,81 +1,60 @@
 package com.widgetshub.app.widgets.vitals
 
 import android.appwidget.AppWidgetManager
-import android.content.Intent
 import android.os.Bundle
-import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.coroutineScope
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
-import com.widgetshub.app.root.RootRingerManager
+import com.widgetshub.app.ui.ConfigChrome
 import com.widgetshub.app.widgets.WidgetAppearanceHelper
-import com.widgetshub.app.widgets.WidgetRenderExecutor
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.materialswitch.MaterialSwitch
-import kotlinx.coroutines.launch
 
-/** System Info widget configuration reachable via Launcher Widget Settings. */
+/** System Info settings sheet (long-press the widget → Settings, or open from the app). */
 class VitalsConfigActivity : AppCompatActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private lateinit var tvStatus: TextView
+    private var lastRootState: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
-        appWidgetId = intent?.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID,
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-
+        appWidgetId = ConfigChrome.widgetId(this)
         setContentView(R.layout.activity_vitals_config)
+        ConfigChrome.install(this, R.string.vitals_config_title, R.drawable.ic_vitals_pulse)
 
         val switchBattery = findViewById<MaterialSwitch>(R.id.switch_vitals_battery)
         val switchCpu = findViewById<MaterialSwitch>(R.id.switch_vitals_cpu)
         val switchRam = findViewById<MaterialSwitch>(R.id.switch_vitals_ram)
         val switchStorage = findViewById<MaterialSwitch>(R.id.switch_vitals_storage)
-
         switchBattery.isChecked = WidgetPrefs.isVitalsShowBattery(this)
         switchCpu.isChecked = WidgetPrefs.isVitalsShowCpu(this)
         switchRam.isChecked = WidgetPrefs.isVitalsShowRam(this)
         switchStorage.isChecked = WidgetPrefs.isVitalsShowStorage(this)
 
-        val rgUnit = findViewById<RadioGroup>(R.id.rg_vitals_unit)
+        val rgUnit = findViewById<MaterialButtonToggleGroup>(R.id.rg_vitals_unit)
         rgUnit.check(if (WidgetPrefs.isVitalsFahrenheit(this)) R.id.rb_vitals_f else R.id.rb_vitals_c)
 
         val switchPower = findViewById<MaterialSwitch>(R.id.switch_vitals_power)
         switchPower.isChecked = WidgetPrefs.isVitalsShowPower(this)
-
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_vitals_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
 
-        val rgTheme = findViewById<RadioGroup>(R.id.rg_vitals_theme)
-        when (WidgetPrefs.getRingerTheme(this)) {
-            WidgetPrefs.THEME_LIGHT -> rgTheme.check(R.id.rb_vitals_theme_light)
-            WidgetPrefs.THEME_DARK -> rgTheme.check(R.id.rb_vitals_theme_dark)
-            else -> rgTheme.check(R.id.rb_vitals_theme_auto)
-        }
+        val rgTheme = findViewById<MaterialButtonToggleGroup>(R.id.rg_vitals_theme)
+        ConfigChrome.bindTheme(
+            rgTheme,
+            R.id.rb_vitals_theme_auto,
+            R.id.rb_vitals_theme_light,
+            R.id.rb_vitals_theme_dark,
+        )
         val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
-
         tvStatus = findViewById(R.id.tv_vitals_root_status)
-        updateStatus()
 
-        findViewById<MaterialButton>(R.id.btn_vitals_verify_root).setOnClickListener {
-            lifecycle.coroutineScope.launch {
-                RootRingerManager.get(this@VitalsConfigActivity)
-                    .requestOrCheckRoot(explicitUserProbe = true)
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    updateStatus()
-                    VitalsController.refreshWithAnimation(this@VitalsConfigActivity)
-                }
-            }
-        }
-
-        findViewById<MaterialButton>(R.id.btn_vitals_save).setOnClickListener {
+        findViewById<MaterialButton>(R.id.config_save).setOnClickListener {
             val batt = switchBattery.isChecked
             val cpu = switchCpu.isChecked
             val ram = switchRam.isChecked
@@ -84,41 +63,34 @@ class VitalsConfigActivity : AppCompatActivity() {
                 Toast.makeText(this, R.string.vitals_min_one_kept, Toast.LENGTH_SHORT).show()
             }
             WidgetPrefs.setVitalsVisibleItems(this, batt, cpu, ram, storage)
-            WidgetPrefs.setVitalsFahrenheit(this, rgUnit.checkedRadioButtonId == R.id.rb_vitals_f)
+            WidgetPrefs.setVitalsFahrenheit(this, rgUnit.checkedButtonId == R.id.rb_vitals_f)
             WidgetPrefs.setVitalsShowPower(this, switchPower.isChecked)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
-
-            val themeMode = when (rgTheme.checkedRadioButtonId) {
-                R.id.rb_vitals_theme_light -> WidgetPrefs.THEME_LIGHT
-                R.id.rb_vitals_theme_dark -> WidgetPrefs.THEME_DARK
-                else -> WidgetPrefs.THEME_AUTO
-            }
-            WidgetPrefs.setRingerTheme(this, themeMode)
+            val themeChanged = ConfigChrome.saveTheme(
+                rgTheme,
+                R.id.rb_vitals_theme_light,
+                R.id.rb_vitals_theme_dark,
+            )
             WidgetAppearanceHelper.save(this, appearance)
-
-            WidgetRenderExecutor.launchRender {
-                WidgetAppearanceHelper.refreshAllWidgets(applicationContext)
+            WidgetAppearanceHelper.refreshAfterSave(this, appearance, themeChanged) {
+                BaseVitalsWidgetProvider.updateAllActive(it)
             }
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                setResult(
-                    RESULT_OK,
-                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-                )
-            }
-            finish()
+            ConfigChrome.finishSaved(this, appWidgetId)
         }
-    }
-
-    private fun updateStatus() {
-        val rootKnown = WidgetPrefs.wasRootKnownGranted(this) ||
-            RootRingerManager.get(this).getCachedRootState() == true
-        tvStatus.text = getString(
-            if (rootKnown) R.string.vitals_status_root else R.string.vitals_status_standard,
-        )
     }
 
     override fun onResume() {
         super.onResume()
-        updateStatus()
+        ConfigChrome.watchRoot(this) { root ->
+            ConfigChrome.showStatus(
+                tvStatus,
+                root,
+                getString(if (root) R.string.vitals_status_root else R.string.vitals_status_standard),
+            )
+            if (lastRootState != null && lastRootState != root) {
+                VitalsController.refreshWithAnimation(applicationContext)
+            }
+            lastRootState = root
+        }
     }
 }

@@ -58,6 +58,21 @@ class WidgetHelpersTest {
     }
 
     @Test
+    fun weatherHourlyAndRainRoundTrip() {
+        val hours = listOf(
+            WeatherFormatter.HourSlot(14, 2, "22°", 10, true),
+            WeatherFormatter.HourSlot(23, 61, "-3°", 80, false),
+        )
+        assertEquals(hours, WeatherFormatter.decodeHourly(WeatherFormatter.encodeHourly(hours)))
+        val days = listOf(WeatherFormatter.ForecastDay("Today", 61, "12°", "4°", 70))
+        assertEquals(days, WeatherFormatter.decodeForecast(WeatherFormatter.encodeForecast(days)))
+        // Caches written by v2.0.x (no rain field) still decode.
+        assertEquals(-1, WeatherFormatter.decodeForecast("Today|0|31°|22°")[0].precipPct)
+        assertEquals(-4, WeatherFormatter.parseTemp("-4°"))
+        assertEquals(22, WeatherFormatter.parseTemp("22°C"))
+    }
+
+    @Test
     fun focusElapsedGuardRejectsPostRebootValues() {
         val total = 25L * 60_000L
         assertTrue(FocusTimerController.isRemainingElapsedValid(total, total))

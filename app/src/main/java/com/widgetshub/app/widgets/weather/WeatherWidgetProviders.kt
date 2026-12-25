@@ -201,6 +201,11 @@ object WeatherWidgetUpdater {
                     feelsLike = result.feelsLike,
                     humidity = result.humidity,
                     forecastEncoded = result.forecastEncoded,
+                    hourlyEncoded = result.hourlyEncoded,
+                    sunrise = result.sunrise,
+                    sunset = result.sunset,
+                    wind = result.wind,
+                    precipToday = result.precipToday,
                 )
                 success = true
             }

@@ -21,9 +21,9 @@
             android:layout_height="match_parent"
             android:fontFamily="@font/googlesansflex_variable"
             android:fontFeatureSettings="tnum"
-            android:gravity="center"
+            android:gravity="start|center_vertical"
             android:includeFontPadding="false"
-            android:textStyle="bold"
+            android:fontVariationSettings="'wght' 620, 'ROND' 100"
             android:visibility="gone" />
 
     </FrameLayout>

@@ -3,7 +3,6 @@ package com.widgetshub.app.widgets.weather
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
-import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.coroutineScope
@@ -11,13 +10,15 @@ import com.widgetshub.app.R
 import com.widgetshub.app.WidgetsHubApp
 import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.sync.WidgetSyncJobService
+import com.widgetshub.app.ui.ConfigChrome
 import com.widgetshub.app.widgets.WidgetAppearanceHelper
 import com.widgetshub.app.widgets.WidgetRenderExecutor
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.launch
 
-/** Configuration dialog reachable via Launcher Widget Settings or tapping "Set city". */
+/** Weather settings sheet: long-press a weather widget → Settings, tap "Set city", or open from the app. */
 class WeatherConfigActivity : AppCompatActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -25,16 +26,13 @@ class WeatherConfigActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
-        appWidgetId = intent?.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID,
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-
+        appWidgetId = ConfigChrome.widgetId(this)
         setContentView(R.layout.activity_weather_config)
+        ConfigChrome.install(this, R.string.weather_config_title, R.drawable.ic_weather_partly_cloudy)
 
         val etCity = findViewById<TextInputEditText>(R.id.et_weather_city)
-        val rgUnit = findViewById<RadioGroup>(R.id.rg_weather_unit)
-        val rgInterval = findViewById<RadioGroup>(R.id.rg_weather_interval)
+        val rgUnit = findViewById<MaterialButtonToggleGroup>(R.id.rg_weather_unit)
+        val rgInterval = findViewById<MaterialButtonToggleGroup>(R.id.rg_weather_interval)
 
         etCity.setText(WidgetPrefs.getWeatherCity(this))
         rgUnit.check(
@@ -53,11 +51,11 @@ class WeatherConfigActivity : AppCompatActivity() {
             val oldCity = WidgetPrefs.getWeatherCity(this)
             val newCity = etCity.text?.toString()?.trim().orEmpty()
             val oldUnit = WidgetPrefs.isWeatherFahrenheit(this)
-            val newUnit = rgUnit.checkedRadioButtonId == R.id.rb_unit_f
+            val newUnit = rgUnit.checkedButtonId == R.id.rb_unit_f
 
             WidgetPrefs.setWeatherCity(this, newCity)
             WidgetPrefs.setWeatherFahrenheit(this, newUnit)
-            val interval = when (rgInterval.checkedRadioButtonId) {
+            val interval = when (rgInterval.checkedButtonId) {
                 R.id.rb_int_manual -> 0
                 R.id.rb_int_60 -> 60
                 R.id.rb_int_180 -> 180
@@ -95,7 +93,7 @@ class WeatherConfigActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<MaterialButton>(R.id.btn_save_weather).setOnClickListener {
+        findViewById<MaterialButton>(R.id.config_save).setOnClickListener {
             persistInputs()
             val app = applicationContext
             val syncAll = appearance.switchApplyAll.isChecked
@@ -107,13 +105,7 @@ class WeatherConfigActivity : AppCompatActivity() {
             WidgetsHubApp.appScope.launch {
                 WeatherWidgetUpdater.refreshAll(app, forceFetch = true)
             }
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                setResult(
-                    RESULT_OK,
-                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-                )
-            }
-            finish()
+            ConfigChrome.finishSaved(this, appWidgetId)
         }
     }
 }

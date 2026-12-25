@@ -14,6 +14,8 @@ import android.os.SystemClock
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ipc.RootService
 import com.widgetshub.app.prefs.WidgetPrefs
+import com.widgetshub.app.widgets.WidgetAppearanceHelper
+import com.widgetshub.app.widgets.WidgetRenderExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -36,7 +38,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   from background on Android 15/16 + KernelSU).
  * - Single reusable UID-0 [RootRingerService] binding with liveness checks, proper unbinding, and
  *   a cooldown window after failed binds.
- * Never probes `su` implicitly in the background.
+ * Root is used automatically: it is checked when the app or a settings sheet opens and when
+ * the user taps a root-capable widget action, and a denial is retried after a short pause, so a
+ * grant made later in the root manager is picked up without any extra button.
  */
 class RootRingerManager private constructor(private val appContext: Context) {
 
@@ -57,15 +61,31 @@ class RootRingerManager private constructor(private val appContext: Context) {
     private var pendingBind: Deferred<BoundConnection>? = null
 
     @Volatile
-    private var sessionRootDenied: Boolean = false
+    private var lastDeniedElapsedMs: Long = 0L
+
+    @Volatile
+    private var lastProbeElapsedMs: Long = 0L
 
     @Volatile
     private var bindCooldownUntilElapsedMs: Long = 0L
 
-    /** Non-intrusive check: returns null if root has not been probed yet. */
+    /** Non-intrusive check: returns null if root has not been probed yet in this process. */
     fun getCachedRootState(): Boolean? = Shell.isAppGrantedRoot()
 
-    fun isSessionRootDenied(): Boolean = sessionRootDenied
+    /** True when root is known to work (live root shell or last probe succeeded). */
+    fun isRootActive(): Boolean =
+        Shell.isAppGrantedRoot() == true || WidgetPrefs.wasRootKnownGranted(appContext)
+
+    /**
+     * True when a root-capable action may probe `su` now. Root is picked up automatically as soon
+     * as it is granted: a denied probe is retried after a short pause instead of being remembered
+     * for the whole process lifetime.
+     */
+    fun shouldAttemptRoot(): Boolean {
+        if (isRootActive()) return true
+        val denied = lastDeniedElapsedMs
+        return denied == 0L || SystemClock.elapsedRealtime() - denied >= RETRY_AFTER_DENIED_MS
+    }
 
     /** True only when a UID-0 RootService binder is already connected and alive. */
     fun hasLiveService(): Boolean {
@@ -73,36 +93,57 @@ class RootRingerManager private constructor(private val appContext: Context) {
         return isBinderHealthy(current.service)
     }
 
+    /**
+     * Foreground check used when the app or a widget settings sheet is opened. Probes at most
+     * once every [FOREGROUND_PROBE_INTERVAL_MS] and refreshes widgets when root becomes active.
+     */
+    suspend fun refreshRootState(force: Boolean = false): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        val interval = if (isRootActive()) FOREGROUND_PROBE_INTERVAL_MS else IDLE_PROBE_INTERVAL_MS
+        if (!force && lastProbeElapsedMs != 0L && now - lastProbeElapsedMs < interval) {
+            return isRootActive()
+        }
+        return requestOrCheckRoot(explicitUserProbe = true)
+    }
+
+    /**
+     * Checks for root, requesting it from the root manager if needed.
+     * [explicitUserProbe] = true when the user is looking at WidgetsHub (app, settings sheet,
+     * permission prompt): waits longer so a root manager grant dialog can be answered.
+     */
     suspend fun requestOrCheckRoot(explicitUserProbe: Boolean = false): Boolean =
         withContext(Dispatchers.IO) {
             rootCheckMutex.withLock {
+                val wasActive = WidgetPrefs.wasRootKnownGranted(appContext)
                 if (explicitUserProbe) {
                     bindCooldownUntilElapsedMs = 0L
-                }
-                if (!explicitUserProbe && sessionRootDenied && !WidgetPrefs.wasRootKnownGranted(appContext)) {
-                    return@withLock false
                 }
 
                 // Fast path: reuse an already-live root shell without blocking or closing it.
                 val cached = runCatching { Shell.getCachedShell() }.getOrNull()
                 if (cached != null && cached.isAlive && cached.isRoot) {
-                    sessionRootDenied = false
-                    WidgetPrefs.setRootKnownGranted(appContext, true)
-                    return@withLock true
+                    return@withLock markGranted(wasActive)
+                }
+                if (!explicitUserProbe && !shouldAttemptRoot()) {
+                    return@withLock false
+                }
+                lastProbeElapsedMs = SystemClock.elapsedRealtime()
+
+                // Drop a cached non-root shell so a fresh `su` request can pick up a new grant.
+                if (cached != null && (!cached.isAlive || !cached.isRoot)) {
+                    runCatching { cached.close() }
                 }
 
                 // Bounded shell lookup so a stalled root daemon after idle cannot trigger ANR.
-                val shellResult: Boolean? = withTimeoutOrNull(1800L) {
+                val shellTimeout = if (explicitUserProbe) 12_000L else 1_800L
+                val shellResult: Boolean? = withTimeoutOrNull(shellTimeout) {
                     scope.async(Dispatchers.IO) {
                         runCatching { Shell.getShell().isRoot }.getOrDefault(false)
                     }.await()
                 }
                 if (shellResult == true) {
-                    sessionRootDenied = false
-                    WidgetPrefs.setRootKnownGranted(appContext, true)
-                    return@withLock true
+                    return@withLock markGranted(wasActive)
                 }
-
                 if (shellResult == false) {
                     runCatching { Shell.getCachedShell()?.close() }
                 }
@@ -111,29 +152,39 @@ class RootRingerManager private constructor(private val appContext: Context) {
                     probeSuDirectWithTimeout()
                 }
                 when (suResult) {
-                    true -> {
-                        sessionRootDenied = false
-                        WidgetPrefs.setRootKnownGranted(appContext, true)
-                        true
-                    }
+                    true -> markGranted(wasActive)
 
                     false -> {
-                        sessionRootDenied = true
+                        lastDeniedElapsedMs = SystemClock.elapsedRealtime()
                         WidgetPrefs.setRootKnownGranted(appContext, false)
                         invalidateService(null)
+                        if (wasActive) onRootStateChanged()
                         false
                     }
 
                     null -> {
                         if (explicitUserProbe) {
-                            sessionRootDenied = true
-                            WidgetPrefs.setRootKnownGranted(appContext, false)
+                            lastDeniedElapsedMs = SystemClock.elapsedRealtime()
                         }
                         false
                     }
                 }
             }
         }
+
+    private fun markGranted(wasActive: Boolean): Boolean {
+        lastDeniedElapsedMs = 0L
+        WidgetPrefs.setRootKnownGranted(appContext, true)
+        if (!wasActive) onRootStateChanged()
+        return true
+    }
+
+    /** Re-renders every widget so root-dependent labels and modes update right away. */
+    private fun onRootStateChanged() {
+        WidgetRenderExecutor.launchRender {
+            WidgetAppearanceHelper.refreshAllWidgets(appContext)
+        }
+    }
 
     /** Returns true if granted, false if definitively denied/missing, null if timed out. */
     private fun probeSuDirectWithTimeout(): Boolean? {
@@ -428,6 +479,9 @@ class RootRingerManager private constructor(private val appContext: Context) {
 
     companion object {
         private const val BIND_COOLDOWN_MS = 60_000L
+        private const val RETRY_AFTER_DENIED_MS = 15_000L
+        private const val FOREGROUND_PROBE_INTERVAL_MS = 10_000L
+        private const val IDLE_PROBE_INTERVAL_MS = 30_000L
 
         @Volatile
         private var instance: RootRingerManager? = null

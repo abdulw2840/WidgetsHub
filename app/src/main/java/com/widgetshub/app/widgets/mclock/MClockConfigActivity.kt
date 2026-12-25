@@ -27,6 +27,7 @@ class MClockConfigActivity : AppCompatActivity() {
         }
 
         setContentView(R.layout.activity_mclock_config)
+        com.widgetshub.app.ui.ConfigChrome.install(this, R.string.mclk_config_title, R.drawable.ic_ui_clock)
 
         val preview = findViewById<FrameLayout>(R.id.mclk_preview_container)
         val switchMap = linkedMapOf(
@@ -43,7 +44,14 @@ class MClockConfigActivity : AppCompatActivity() {
                 switchMap[key]?.isChecked == true
             }
             preview.removeAllViews()
-            preview.addView(face.apply(applicationContext, preview))
+            val view = face.apply(applicationContext, preview)
+            preview.addView(
+                view,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
         }
 
         switchMap.forEach { (key, sw) ->
@@ -52,7 +60,7 @@ class MClockConfigActivity : AppCompatActivity() {
         }
         refreshPreview()
 
-        findViewById<MaterialButton>(R.id.btn_mclk_save).setOnClickListener {
+        findViewById<MaterialButton>(R.id.config_save).setOnClickListener {
             val editor = mclockPrefs(this).edit()
             switchMap.forEach { (key, sw) -> editor.putBoolean("$key$appWidgetId", sw.isChecked) }
             editor.apply()

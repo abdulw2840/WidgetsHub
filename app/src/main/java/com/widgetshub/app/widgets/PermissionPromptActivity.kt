@@ -14,44 +14,46 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.coroutineScope
+import com.google.android.material.button.MaterialButton
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.root.RootRingerManager
+import com.widgetshub.app.ui.ConfigChrome
 import com.widgetshub.app.widgets.boost.BaseBoostWidgetProvider
 import com.widgetshub.app.widgets.boost.BoostActionReceiver
 import com.widgetshub.app.widgets.ringer.BaseRingerModeWidgetProvider
 import com.widgetshub.app.widgets.ringer.RingerModeController
 import com.widgetshub.app.widgets.toggles.BaseQuickTogglesWidgetProvider
-import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch
 
 /**
- * Translucent Material 3 permission dialog shown when non-root users tap a widget action
- * requiring DND Policy Access (Ringer Silent), Usage Access / Storage Cleaner (Boost),
- * or Modify System Settings (Quick Toggles Auto-Rotate / Caffeine).
+ * Permission sheet shown when a widget action needs access the app doesn't have yet:
+ * Do Not Disturb (Ringer Silent), Usage access (Boost), Modify system settings (Quick Toggles).
+ * There is no root button: root is checked automatically when this opens and when you come back
+ * from another app, so granting it in your root manager is enough.
  */
 class PermissionPromptActivity : AppCompatActivity() {
 
     private var mode: String = MODE_RINGER_DND
     private var launchedSettings = false
+    private var completed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mode = intent?.getStringExtra(EXTRA_MODE) ?: MODE_RINGER_DND
-
         setContentView(R.layout.activity_permission_prompt)
+        ConfigChrome.install(this, R.string.app_name, R.drawable.ic_ui_shield)
 
         val tvTitle = findViewById<TextView>(R.id.tv_perm_title)
         val tvBody = findViewById<TextView>(R.id.tv_perm_body)
         val btnPrimary = findViewById<MaterialButton>(R.id.btn_perm_primary)
         val btnSecondary = findViewById<MaterialButton>(R.id.btn_perm_secondary)
-        val btnRoot = findViewById<MaterialButton>(R.id.btn_perm_root)
         val btnDismiss = findViewById<MaterialButton>(R.id.btn_perm_dismiss)
 
         when (mode) {
-            MODE_RINGER_DND -> setupRingerPrompt(tvTitle, tvBody, btnPrimary, btnSecondary, btnRoot, btnDismiss)
-            MODE_TOGGLES_WRITE -> setupTogglesPrompt(tvTitle, tvBody, btnPrimary, btnSecondary, btnRoot, btnDismiss)
-            else -> setupBoostPrompt(tvTitle, tvBody, btnPrimary, btnSecondary, btnRoot, btnDismiss)
+            MODE_RINGER_DND -> setupRingerPrompt(tvTitle, tvBody, btnPrimary, btnSecondary, btnDismiss)
+            MODE_TOGGLES_WRITE -> setupTogglesPrompt(tvTitle, tvBody, btnPrimary, btnSecondary, btnDismiss)
+            else -> setupBoostPrompt(tvTitle, tvBody, btnPrimary, btnSecondary, btnDismiss)
         }
     }
 
@@ -60,39 +62,21 @@ class PermissionPromptActivity : AppCompatActivity() {
         tvBody: TextView,
         btnPrimary: MaterialButton,
         btnSecondary: MaterialButton,
-        btnRoot: MaterialButton,
         btnDismiss: MaterialButton,
     ) {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm?.isNotificationPolicyAccessGranted == true || WidgetPrefs.wasRootKnownGranted(this)) {
+        if (nm?.isNotificationPolicyAccessGranted == true || RootRingerManager.get(this).isRootActive()) {
             applySilentAndFinish()
             return
         }
-
         tvTitle.setText(R.string.perm_ringer_title)
         tvBody.setText(R.string.perm_ringer_body)
         btnPrimary.setText(R.string.perm_ringer_allow_dnd)
         btnPrimary.setOnClickListener {
             launchedSettings = true
-            runCatching {
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-            }.onFailure {
-                Toast.makeText(this, R.string.perm_settings_unavailable, Toast.LENGTH_SHORT).show()
-            }
+            openOrToast(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         }
         btnSecondary.visibility = View.GONE
-        btnRoot.setText(R.string.perm_try_root)
-        btnRoot.setOnClickListener {
-            lifecycle.coroutineScope.launch {
-                val ok = RootRingerManager.get(this@PermissionPromptActivity)
-                    .requestOrCheckRoot(explicitUserProbe = true)
-                if (ok) {
-                    applySilentAndFinish()
-                } else {
-                    Toast.makeText(this@PermissionPromptActivity, R.string.perm_root_denied, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
         btnDismiss.setText(android.R.string.cancel)
         btnDismiss.setOnClickListener { finish() }
     }
@@ -102,7 +86,6 @@ class PermissionPromptActivity : AppCompatActivity() {
         tvBody: TextView,
         btnPrimary: MaterialButton,
         btnSecondary: MaterialButton,
-        btnRoot: MaterialButton,
         btnDismiss: MaterialButton,
     ) {
         tvTitle.setText(R.string.perm_boost_title)
@@ -110,52 +93,24 @@ class PermissionPromptActivity : AppCompatActivity() {
         btnPrimary.setText(R.string.perm_boost_grant_usage)
         btnPrimary.setOnClickListener {
             launchedSettings = true
-            runCatching {
-                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            }.onFailure {
-                Toast.makeText(this, R.string.perm_settings_unavailable, Toast.LENGTH_SHORT).show()
-            }
+            openOrToast(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
         btnSecondary.visibility = View.VISIBLE
         btnSecondary.setText(R.string.perm_boost_storage_cleaner)
         btnSecondary.setOnClickListener {
             val manageStorage = Intent(StorageManager.ACTION_MANAGE_STORAGE)
-            val fallbackStorage = Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
             val target = if (manageStorage.resolveActivity(packageManager) != null) {
                 manageStorage
             } else {
-                fallbackStorage
+                Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
             }
             runCatching { startActivity(target) }
             finish()
         }
-        btnRoot.setText(R.string.perm_try_root)
-        btnRoot.setOnClickListener {
-            lifecycle.coroutineScope.launch {
-                val ok = RootRingerManager.get(this@PermissionPromptActivity)
-                    .requestOrCheckRoot(explicitUserProbe = true)
-                if (ok) {
-                    WidgetPrefs.setBoostNonRootPromptDismissed(this@PermissionPromptActivity, false)
-                    sendBroadcast(
-                        Intent(this@PermissionPromptActivity, BoostActionReceiver::class.java).apply {
-                            action = BaseBoostWidgetProvider.ACTION_RUN_BOOST
-                        },
-                    )
-                    finish()
-                } else {
-                    Toast.makeText(this@PermissionPromptActivity, R.string.perm_root_denied, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
         btnDismiss.setText(R.string.perm_boost_basic_only)
         btnDismiss.setOnClickListener {
             WidgetPrefs.setBoostNonRootPromptDismissed(this, true)
-            sendBroadcast(
-                Intent(this, BoostActionReceiver::class.java).apply {
-                    action = BaseBoostWidgetProvider.ACTION_RUN_BOOST
-                },
-            )
-            finish()
+            runBoostAndFinish()
         }
     }
 
@@ -164,7 +119,6 @@ class PermissionPromptActivity : AppCompatActivity() {
         tvBody: TextView,
         btnPrimary: MaterialButton,
         btnSecondary: MaterialButton,
-        btnRoot: MaterialButton,
         btnDismiss: MaterialButton,
     ) {
         tvTitle.setText(R.string.perm_toggles_title)
@@ -172,33 +126,9 @@ class PermissionPromptActivity : AppCompatActivity() {
         btnPrimary.setText(R.string.perm_toggles_grant_write)
         btnPrimary.setOnClickListener {
             launchedSettings = true
-            runCatching {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                        Uri.parse("package:$packageName"),
-                    ),
-                )
-            }.onFailure {
-                Toast.makeText(this, R.string.perm_settings_unavailable, Toast.LENGTH_SHORT).show()
-            }
+            openOrToast(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         }
         btnSecondary.visibility = View.GONE
-        btnRoot.setText(R.string.perm_try_root)
-        btnRoot.setOnClickListener {
-            lifecycle.coroutineScope.launch {
-                val ok = RootRingerManager.get(this@PermissionPromptActivity)
-                    .requestOrCheckRoot(explicitUserProbe = true)
-                if (ok) {
-                    WidgetRenderExecutor.launchRender {
-                        BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
-                    }
-                    finish()
-                } else {
-                    Toast.makeText(this@PermissionPromptActivity, R.string.perm_root_denied, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
         btnDismiss.setText(android.R.string.cancel)
         btnDismiss.setOnClickListener {
             WidgetPrefs.setTogglesWritePromptDismissed(this, true)
@@ -206,40 +136,72 @@ class PermissionPromptActivity : AppCompatActivity() {
         }
     }
 
+    private fun openOrToast(intent: Intent) {
+        runCatching { startActivity(intent) }.onFailure {
+            Toast.makeText(this, R.string.perm_settings_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        if (!launchedSettings) return
+        if (completed) return
+        val cameBack = launchedSettings
         launchedSettings = false
 
-        when (mode) {
-            MODE_RINGER_DND -> {
-                val nm = getSystemService(NotificationManager::class.java)
-                if (nm?.isNotificationPolicyAccessGranted == true) {
-                    applySilentAndFinish()
-                }
-            }
-            MODE_BOOST_ACCESS -> {
-                if (hasUsageStatsPermission(this)) {
-                    sendBroadcast(
-                        Intent(this, BoostActionReceiver::class.java).apply {
-                            action = BaseBoostWidgetProvider.ACTION_RUN_BOOST
-                        },
-                    )
-                    finish()
-                }
-            }
-            MODE_TOGGLES_WRITE -> {
-                if (Settings.System.canWrite(this)) {
-                    WidgetRenderExecutor.launchRender {
-                        BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
+        if (cameBack) {
+            when (mode) {
+                MODE_RINGER_DND -> {
+                    if (getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true) {
+                        applySilentAndFinish()
+                        return
                     }
-                    finish()
                 }
+                MODE_BOOST_ACCESS -> if (hasUsageStatsPermission(this)) {
+                    runBoostAndFinish()
+                    return
+                }
+                MODE_TOGGLES_WRITE -> if (Settings.System.canWrite(this)) {
+                    refreshTogglesAndFinish()
+                    return
+                }
+            }
+        }
+
+        // Root is picked up on its own: if it's granted now, finish the original action.
+        lifecycle.coroutineScope.launch {
+            if (!RootRingerManager.get(this@PermissionPromptActivity).refreshRootState()) return@launch
+            if (completed || isFinishing) return@launch
+            when (mode) {
+                MODE_RINGER_DND -> applySilentAndFinish()
+                MODE_BOOST_ACCESS -> {
+                    WidgetPrefs.setBoostNonRootPromptDismissed(this@PermissionPromptActivity, false)
+                    runBoostAndFinish()
+                }
+                MODE_TOGGLES_WRITE -> refreshTogglesAndFinish()
             }
         }
     }
 
+    private fun runBoostAndFinish() {
+        completed = true
+        sendBroadcast(
+            Intent(this, BoostActionReceiver::class.java).apply {
+                action = BaseBoostWidgetProvider.ACTION_RUN_BOOST
+            },
+        )
+        finish()
+    }
+
+    private fun refreshTogglesAndFinish() {
+        completed = true
+        WidgetRenderExecutor.launchRender {
+            BaseQuickTogglesWidgetProvider.updateAllActive(applicationContext)
+        }
+        finish()
+    }
+
     private fun applySilentAndFinish() {
+        completed = true
         WidgetRenderExecutor.launchRender {
             BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
         }

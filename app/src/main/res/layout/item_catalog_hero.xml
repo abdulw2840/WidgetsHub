@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    app:cardBackgroundColor="?attr/colorPrimaryContainer"
+    app:shapeAppearance="@style/ShapeAppearance.WidgetsHub.Sheet">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <com.widgetshub.app.ui.ExpressiveShapeView
+            android:id="@+id/hero_shape"
+            android:layout_width="168dp"
+            android:layout_height="168dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="-36dp"
+            android:layout_marginEnd="-40dp"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="72dp"
+                android:text="@string/hero_title"
+                android:textAppearance="?attr/textAppearanceHeadlineMediumEmphasized"
+                android:textColor="?attr/colorOnPrimaryContainer" />
+
+            <TextView
+                android:id="@+id/hero_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/hero_body"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?attr/colorOnPrimaryContainer" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/hero_chip_root"
+                    style="@style/WH.HeroChip"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
+                    android:id="@+id/hero_chip_placed"
+                    style="@style/WH.HeroChip" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</com.google.android.material.card.MaterialCardView>

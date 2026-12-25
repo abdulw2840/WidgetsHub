@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
+import com.widgetshub.app.ui.ConfigChrome
 import com.widgetshub.app.widgets.WidgetAppearanceHelper
 import com.widgetshub.app.widgets.WidgetRenderExecutor
 import com.google.android.material.button.MaterialButton
@@ -26,12 +27,9 @@ class ClockConfigActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
-        appWidgetId = intent?.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID,
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-
+        appWidgetId = ConfigChrome.widgetId(this)
         setContentView(R.layout.activity_clock_config)
+        ConfigChrome.install(this, R.string.clock_config_title, R.drawable.ic_ui_clock)
 
         selectedFontId = WidgetPrefs.getClockFont(this, appWidgetId)
         val btnPickFont = findViewById<MaterialButton>(R.id.btn_clock_pick_font)
@@ -52,7 +50,7 @@ class ClockConfigActivity : AppCompatActivity() {
         switchDate.isChecked = WidgetPrefs.isClockShowDate(this)
         val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
-        findViewById<MaterialButton>(R.id.btn_save_clock).setOnClickListener {
+        findViewById<MaterialButton>(R.id.config_save).setOnClickListener {
             WidgetPrefs.setClockFont(this, selectedFontId, appWidgetId)
             WidgetPrefs.setClockShowDate(this, switchDate.isChecked)
             WidgetAppearanceHelper.save(this, appearance)
@@ -63,13 +61,7 @@ class ClockConfigActivity : AppCompatActivity() {
             } else {
                 ClockWidgetProvider.updateAll(this)
             }
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                setResult(
-                    RESULT_OK,
-                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-                )
-            }
-            finish()
+            ConfigChrome.finishSaved(this, appWidgetId)
         }
     }
 
@@ -88,10 +80,10 @@ class ClockConfigActivity : AppCompatActivity() {
                 val tf = ClockFontCatalog.loadTypeface(context, font)
                 val t1 = view.findViewById<TextView>(android.R.id.text1)
                 val t2 = view.findViewById<TextView>(android.R.id.text2)
-                t1.text = "10:42  •  ${font.title}"
+                t1.text = context.getString(R.string.clock_font_sample, font.title)
                 t1.typeface = tf
                 t1.textSize = 18f
-                t2.text = if (font.id == selectedFontId) "${font.styleTag}  (Selected)" else font.styleTag
+                t2.text = if (font.id == selectedFontId) context.getString(R.string.clock_font_selected, font.styleTag) else font.styleTag
                 t2.textSize = 12f
                 return view
             }

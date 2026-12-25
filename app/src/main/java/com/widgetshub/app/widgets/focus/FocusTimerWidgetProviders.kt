@@ -58,6 +58,7 @@ abstract class BaseFocusTimerWidgetProvider(
         const val ACTION_FOCUS_TOGGLE = "com.widgetshub.app.action.FOCUS_TOGGLE"
         const val ACTION_FOCUS_RESET = "com.widgetshub.app.action.FOCUS_RESET"
         const val ACTION_FOCUS_COMPLETE = "com.widgetshub.app.action.FOCUS_COMPLETE"
+        const val ACTION_FOCUS_TICK = "com.widgetshub.app.action.FOCUS_TICK"
         const val EXTRA_WIDGET_ID = "extra_widget_id"
 
         private val ALL_PROVIDERS = listOf(
@@ -157,14 +158,14 @@ abstract class BaseFocusTimerWidgetProvider(
                     setTextColor(R.id.focus_chronometer, rendered.primaryTextColor)
                     setTextViewTextSize(
                         R.id.focus_chronometer,
-                        TypedValue.COMPLEX_UNIT_SP,
+                        TypedValue.COMPLEX_UNIT_DIP,
                         rendered.chronoTextSp,
                     )
                 }
 
                 val togglePi = clickPi(context, ACTION_FOCUS_TOGGLE, widgetId, widgetId * 10 + 7)
                 setOnClickPendingIntent(R.id.btn_focus_toggle, togglePi)
-                if (rendered.isCircle) {
+                if (rendered.isCircle || rendered.touchIsVertical) {
                     setOnClickPendingIntent(R.id.btn_focus_toggle_alt, togglePi)
                 }
                 setOnClickPendingIntent(

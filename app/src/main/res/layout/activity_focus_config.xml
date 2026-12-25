@@ -1,156 +1,260 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/config_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="20dp">
+    android:background="#66000000">
 
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/config_sheet"
+        style="@style/WH.SheetCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        app:cardCornerRadius="28dp"
-        app:cardElevation="6dp">
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_margin="8dp">
 
-        <ScrollView
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-            <LinearLayout
+            <include layout="@layout/include_config_header" />
+
+            <ScrollView
+                android:id="@+id/config_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="24dp">
+                android:layout_weight="1"
+                android:fadingEdgeLength="24dp"
+                android:requiresFadingEdge="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/focus_config_title"
-                    android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="8dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="@string/boost_config_shape"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/WH.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
 
-            <RadioGroup
-                android:id="@+id/rg_focus_shape"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
 
-                <RadioButton
-                    android:id="@+id/rb_focus_auto"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/boost_shape_auto" />
+                            <TextView
+                                style="@style/WH.SectionLabel"
+                                android:text="@string/focus_section_timer" />
 
-                <RadioButton
-                    android:id="@+id/rb_focus_circle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/boost_shape_circle" />
+                            <TextView
+                                style="@style/WH.FieldLabel"
+                                android:text="@string/focus_config_focus_len" />
 
-            </RadioGroup>
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_focus_len"
+                                style="@style/WH.Segments">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/focus_config_preset"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_len_15"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_15" />
 
-            <RadioGroup
-                android:id="@+id/rg_focus_preset"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_len_25"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_25" />
 
-                <RadioButton
-                    android:id="@+id/rb_focus_25"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/focus_preset_25" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_len_45"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_45" />
 
-                <RadioButton
-                    android:id="@+id/rb_focus_15"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/focus_preset_15" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_len_60"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_60" />
 
-                <RadioButton
-                    android:id="@+id/rb_focus_5"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/focus_preset_5" />
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
 
-            </RadioGroup>
+                            <TextView
+                                style="@style/WH.FieldLabel"
+                                android:text="@string/focus_config_short_break" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switch_focus_haptics"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/ringer_config_haptics" />
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_focus_short"
+                                style="@style/WH.Segments">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/ringer_config_theme"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_short_3"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_3" />
 
-            <RadioGroup
-                android:id="@+id/rg_focus_theme"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_short_5"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_5" />
 
-                <RadioButton
-                    android:id="@+id/rb_focus_theme_auto"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/theme_short_auto" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_short_10"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_10" />
 
-                <RadioButton
-                    android:id="@+id/rb_focus_theme_light"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/ringer_theme_light" />
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
 
-                <RadioButton
-                    android:id="@+id/rb_focus_theme_dark"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/ringer_theme_dark" />
+                            <TextView
+                                style="@style/WH.FieldLabel"
+                                android:text="@string/focus_config_long_break" />
 
-            </RadioGroup>
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_focus_long"
+                                style="@style/WH.Segments">
 
-            <include layout="@layout/include_widget_appearance" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_long_15"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_15" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_focus_save"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/save_and_apply" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_long_20"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_20" />
 
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_long_30"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_min_30" />
+
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                            <TextView
+                                style="@style/WH.FieldLabel"
+                                android:text="@string/focus_config_rounds" />
+
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_focus_rounds"
+                                style="@style/WH.Segments">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_rounds_2"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_rounds_2" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_rounds_3"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_rounds_3" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_rounds_4"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_rounds_4" />
+
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_focus_autostart"
+                                style="@style/WH.Switch"
+                                android:text="@string/focus_config_autostart" />
+
+                            <TextView
+                                style="@style/WH.Hint"
+                                android:layout_marginTop="6dp"
+                                android:text="@string/focus_config_autostart_hint" />
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/WH.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/WH.SectionLabel"
+                                android:text="@string/config_section_shape" />
+
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_focus_shape"
+                                style="@style/WH.Segments">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_auto"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/focus_shape_auto" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_circle"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/boost_shape_circle" />
+
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/WH.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/WH.SectionLabel"
+                                android:text="@string/config_section_theme" />
+
+                            <TextView
+                                style="@style/WH.FieldLabel"
+                                android:text="@string/config_theme_label" />
+
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_focus_theme"
+                                style="@style/WH.Segments">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_theme_auto"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/theme_short_auto" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_theme_light"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/ringer_theme_light" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_focus_theme_dark"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/ringer_theme_dark" />
+
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_focus_haptics"
+                                style="@style/WH.Switch"
+                                android:text="@string/ringer_config_haptics" />
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <include layout="@layout/include_widget_appearance" />
+
+                </LinearLayout>
+            </ScrollView>
+
+            <include layout="@layout/include_config_footer" />
         </LinearLayout>
-
-        </ScrollView>
-
     </com.google.android.material.card.MaterialCardView>
-
 </FrameLayout>

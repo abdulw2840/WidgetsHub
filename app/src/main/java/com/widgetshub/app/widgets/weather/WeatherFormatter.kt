@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Weather condition labels and compact multi-day forecast serialization. */
+/** Weather condition labels and compact forecast serialization (daily + hourly). */
 object WeatherFormatter {
 
     data class ForecastDay(
@@ -12,6 +12,16 @@ object WeatherFormatter {
         val wmoCode: Int,
         val highTemp: String,
         val lowTemp: String,
+        val precipPct: Int = -1,
+    )
+
+    /** One hourly step: [hour] is 0-23 local time at the forecast location. */
+    data class HourSlot(
+        val hour: Int,
+        val wmoCode: Int,
+        val temp: String,
+        val precipPct: Int,
+        val isDay: Boolean,
     )
 
     private val isoDateFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -44,10 +54,14 @@ object WeatherFormatter {
         }.getOrDefault(isoDate.takeLast(2))
     }
 
+    /** Parses "23°" / "-4°" into a number (null when missing). */
+    fun parseTemp(text: String): Int? =
+        text.trim().removeSuffix("F").removeSuffix("C").removeSuffix("°").trim().toIntOrNull()
+
     fun encodeForecast(days: List<ForecastDay>): String {
         return days.joinToString(separator = ";") { day ->
             val safeLabel = day.dayLabel.replace("|", " ").replace(";", " ")
-            "$safeLabel|${day.wmoCode}|${day.highTemp}|${day.lowTemp}"
+            "$safeLabel|${day.wmoCode}|${day.highTemp}|${day.lowTemp}|${day.precipPct}"
         }
     }
 
@@ -56,12 +70,32 @@ object WeatherFormatter {
         return raw.split(";").mapNotNull { entry ->
             val parts = entry.split("|")
             if (parts.size < 4) return@mapNotNull null
-            val code = parts[1].toIntOrNull() ?: 0
             ForecastDay(
                 dayLabel = parts[0],
-                wmoCode = code,
+                wmoCode = parts[1].toIntOrNull() ?: 0,
                 highTemp = parts[2],
                 lowTemp = parts[3],
+                precipPct = parts.getOrNull(4)?.toIntOrNull() ?: -1,
+            )
+        }
+    }
+
+    fun encodeHourly(slots: List<HourSlot>): String =
+        slots.joinToString(separator = ";") { s ->
+            "${s.hour}|${s.wmoCode}|${s.temp}|${s.precipPct}|${if (s.isDay) 1 else 0}"
+        }
+
+    fun decodeHourly(raw: String): List<HourSlot> {
+        if (raw.isBlank()) return emptyList()
+        return raw.split(";").mapNotNull { entry ->
+            val p = entry.split("|")
+            if (p.size < 5) return@mapNotNull null
+            HourSlot(
+                hour = p[0].toIntOrNull()?.coerceIn(0, 23) ?: return@mapNotNull null,
+                wmoCode = p[1].toIntOrNull() ?: 0,
+                temp = p[2],
+                precipPct = p[3].toIntOrNull() ?: -1,
+                isDay = p[4] == "1",
             )
         }
     }

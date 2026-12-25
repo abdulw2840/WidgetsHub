@@ -1,7 +1,6 @@
 package com.widgetshub.app.widgets
 
 import android.app.Activity
-import android.widget.RadioGroup
 import android.widget.TextView
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
@@ -13,12 +12,13 @@ import com.widgetshub.app.widgets.toggles.BaseQuickTogglesWidgetProvider
 import com.widgetshub.app.widgets.vitals.BaseVitalsWidgetProvider
 import com.widgetshub.app.widgets.weather.WeatherWidgetUpdater
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import kotlin.math.roundToInt
 
 /**
- * Reusable Material 3 binder for surface style (Default / Translucent / Liquid Glass),
+ * Reusable Material 3 Expressive binder for surface style (Default / Translucent / Liquid Glass),
  * opacity slider + quick presets, dynamic text contrast override, and per-widget vs all-widgets sync.
  */
 object WidgetAppearanceHelper {
@@ -26,10 +26,10 @@ object WidgetAppearanceHelper {
     data class Binding(
         val appWidgetId: Int,
         val defaultStyle: WidgetThemeStyle,
-        val rgSurface: RadioGroup,
+        val rgSurface: MaterialButtonToggleGroup,
         val sliderOpacity: Slider,
         val tvOpacityPct: TextView,
-        val rgContrast: RadioGroup,
+        val rgContrast: MaterialButtonToggleGroup,
         val switchApplyAll: MaterialSwitch,
         var isProgrammaticChange: Boolean = false,
     )
@@ -41,10 +41,10 @@ object WidgetAppearanceHelper {
         val initialOpacity = WidgetPrefs.getSurfaceOpacityPct(activity, appWidgetId, effectiveMode)
         val contrastMode = WidgetPrefs.getTextContrastMode(activity, appWidgetId)
 
-        val rgSurface = activity.findViewById<RadioGroup>(R.id.rg_surface_style)
+        val rgSurface = activity.findViewById<MaterialButtonToggleGroup>(R.id.rg_surface_style)
         val slider = activity.findViewById<Slider>(R.id.slider_surface_opacity)
         val tvPct = activity.findViewById<TextView>(R.id.tv_surface_opacity_pct)
-        val rgContrast = activity.findViewById<RadioGroup>(R.id.rg_text_contrast)
+        val rgContrast = activity.findViewById<MaterialButtonToggleGroup>(R.id.rg_text_contrast)
         val switchAll = activity.findViewById<MaterialSwitch>(R.id.switch_apply_all_appearance)
 
         val binding = Binding(
@@ -81,8 +81,8 @@ object WidgetAppearanceHelper {
         switchAll.isChecked = appWidgetId <= 0
         binding.isProgrammaticChange = false
 
-        rgSurface.setOnCheckedChangeListener { _, checkedId ->
-            if (binding.isProgrammaticChange) return@setOnCheckedChangeListener
+        rgSurface.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || binding.isProgrammaticChange) return@addOnButtonCheckedListener
             val targetEffective = when (checkedId) {
                 R.id.rb_surface_translucent -> WidgetPrefs.SURFACE_MODE_TRANSLUCENT
                 R.id.rb_surface_liquid_glass -> WidgetPrefs.SURFACE_MODE_LIQUID_GLASS
@@ -103,7 +103,7 @@ object WidgetAppearanceHelper {
             val pct = value.roundToInt().coerceIn(0, 100)
             tvPct.text = activity.getString(R.string.surface_opacity_value_pct, pct)
             if (fromUser && !binding.isProgrammaticChange &&
-                rgSurface.checkedRadioButtonId == R.id.rb_surface_default &&
+                rgSurface.checkedButtonId == R.id.rb_surface_default &&
                 defaultStyle != WidgetThemeStyle.LIQUID_GLASS &&
                 pct < 100
             ) {
@@ -121,7 +121,7 @@ object WidgetAppearanceHelper {
                 } else {
                     rgSurface.check(R.id.rb_surface_default)
                 }
-            } else if (rgSurface.checkedRadioButtonId == R.id.rb_surface_default &&
+            } else if (rgSurface.checkedButtonId == R.id.rb_surface_default &&
                 defaultStyle != WidgetThemeStyle.LIQUID_GLASS
             ) {
                 rgSurface.check(R.id.rb_surface_translucent)
@@ -149,7 +149,7 @@ object WidgetAppearanceHelper {
 
     fun save(activity: Activity, binding: Binding) {
         val opacityPct = binding.sliderOpacity.value.roundToInt().coerceIn(0, 100)
-        val surfaceMode = when (binding.rgSurface.checkedRadioButtonId) {
+        val surfaceMode = when (binding.rgSurface.checkedButtonId) {
             R.id.rb_surface_liquid_glass -> WidgetPrefs.SURFACE_MODE_LIQUID_GLASS
             R.id.rb_surface_translucent -> if (opacityPct >= 100) {
                 WidgetPrefs.SURFACE_MODE_SOLID
@@ -162,7 +162,7 @@ object WidgetAppearanceHelper {
                 WidgetPrefs.SURFACE_MODE_DEFAULT
             }
         }
-        val contrastMode = when (binding.rgContrast.checkedRadioButtonId) {
+        val contrastMode = when (binding.rgContrast.checkedButtonId) {
             R.id.rb_contrast_light -> WidgetPrefs.TEXT_CONTRAST_LIGHT
             R.id.rb_contrast_dark -> WidgetPrefs.TEXT_CONTRAST_DARK
             else -> WidgetPrefs.TEXT_CONTRAST_AUTO
@@ -175,6 +175,23 @@ object WidgetAppearanceHelper {
             textContrastMode = contrastMode,
             applyToAll = binding.switchApplyAll.isChecked,
         )
+    }
+
+    /**
+     * Redraws only what a save changed: the edited widget family, or every widget when the
+     * look was applied to all widgets or the shared light/dark choice changed.
+     */
+    fun refreshAfterSave(
+        context: android.content.Context,
+        binding: Binding,
+        themeChanged: Boolean,
+        refreshFamily: (android.content.Context) -> Unit,
+    ) {
+        val app = context.applicationContext
+        val everything = themeChanged || binding.switchApplyAll.isChecked
+        WidgetRenderExecutor.launchRender {
+            if (everything) refreshAllWidgets(app) else refreshFamily(app)
+        }
     }
 
     fun refreshAllWidgets(context: android.content.Context) {

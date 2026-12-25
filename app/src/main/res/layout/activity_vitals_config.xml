@@ -1,172 +1,178 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/config_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="20dp">
+    android:background="#66000000">
 
     <com.google.android.material.card.MaterialCardView
+        android:id="@+id/config_sheet"
+        style="@style/WH.SheetCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        app:cardCornerRadius="28dp"
-        app:cardElevation="6dp">
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_margin="8dp">
 
-        <ScrollView
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-            <LinearLayout
+            <include layout="@layout/include_config_header" />
+
+            <ScrollView
+                android:id="@+id/config_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="24dp">
+                android:layout_weight="1"
+                android:fadingEdgeLength="24dp"
+                android:requiresFadingEdge="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/vitals_config_title"
-                    android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="@string/vitals_config_items_label"
-                    android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_vitals_battery"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/vitals_item_battery" />
+                    android:orientation="vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="8dp">
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_vitals_cpu"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/vitals_item_cpu" />
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/WH.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_vitals_ram"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/vitals_item_ram" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_vitals_storage"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/vitals_item_storage" />
+                            <TextView
+                                style="@style/WH.SectionLabel"
+                                android:text="@string/vitals_config_items_label" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/weather_unit_label"
-                    android:textAppearance="?attr/textAppearanceLabelLarge" />
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_vitals_battery"
+                                style="@style/WH.Switch"
+                                android:text="@string/vitals_item_battery" />
 
-                <RadioGroup
-                    android:id="@+id/rg_vitals_unit"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_vitals_cpu"
+                                style="@style/WH.Switch"
+                                android:text="@string/vitals_item_cpu" />
 
-                    <RadioButton
-                        android:id="@+id/rb_vitals_c"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/weather_unit_celsius" />
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_vitals_ram"
+                                style="@style/WH.Switch"
+                                android:text="@string/vitals_item_ram" />
 
-                    <RadioButton
-                        android:id="@+id/rb_vitals_f"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/weather_unit_fahrenheit" />
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_vitals_storage"
+                                style="@style/WH.Switch"
+                                android:text="@string/vitals_item_storage" />
 
-                </RadioGroup>
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_vitals_power"
+                                style="@style/WH.Switch"
+                                android:text="@string/vitals_config_show_power" />
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_vitals_power"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/vitals_config_show_power" />
+                            <TextView
+                                android:id="@+id/tv_vitals_root_status"
+                                style="@style/WH.Hint"
+                                android:layout_marginTop="10dp"
+                                android:drawablePadding="10dp"
+                                android:gravity="center_vertical"
+                                android:textAppearance="?attr/textAppearanceBodyMedium" />
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_vitals_haptics"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/ringer_config_haptics" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/ringer_config_theme"
-                    android:textAppearance="?attr/textAppearanceLabelLarge" />
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/WH.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
 
-                <RadioGroup
-                    android:id="@+id/rg_vitals_theme"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
 
-                    <RadioButton
-                        android:id="@+id/rb_vitals_theme_auto"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/theme_short_auto" />
+                            <TextView
+                                style="@style/WH.SectionLabel"
+                                android:text="@string/config_section_units" />
 
-                    <RadioButton
-                        android:id="@+id/rb_vitals_theme_light"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/ringer_theme_light" />
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_vitals_unit"
+                                style="@style/WH.Segments">
 
-                    <RadioButton
-                        android:id="@+id/rb_vitals_theme_dark"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/ringer_theme_dark" />
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_vitals_c"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/weather_unit_celsius" />
 
-                </RadioGroup>
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_vitals_f"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/weather_unit_fahrenheit" />
 
-                <include layout="@layout/include_widget_appearance" />
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
 
-                <TextView
-                    android:id="@+id/tv_vitals_root_status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:alpha="0.82"
-                    android:textAppearance="?attr/textAppearanceBodySmall" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_vitals_verify_root"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/perm_try_root" />
+                    <com.google.android.material.card.MaterialCardView
+                        style="@style/WH.Section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_vitals_save"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/save_and_apply" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
 
-            </LinearLayout>
+                            <TextView
+                                style="@style/WH.SectionLabel"
+                                android:text="@string/config_section_theme" />
 
-        </ScrollView>
+                            <TextView
+                                style="@style/WH.FieldLabel"
+                                android:text="@string/config_theme_label" />
 
+                            <com.google.android.material.button.MaterialButtonToggleGroup
+                                android:id="@+id/rg_vitals_theme"
+                                style="@style/WH.Segments">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_vitals_theme_auto"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/theme_short_auto" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_vitals_theme_light"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/ringer_theme_light" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/rb_vitals_theme_dark"
+                                    style="@style/WH.Segment"
+                                    android:text="@string/ringer_theme_dark" />
+
+                            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/switch_vitals_haptics"
+                                style="@style/WH.Switch"
+                                android:text="@string/ringer_config_haptics" />
+
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <include layout="@layout/include_widget_appearance" />
+
+                </LinearLayout>
+            </ScrollView>
+
+            <include layout="@layout/include_config_footer" />
+        </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
-
 </FrameLayout>

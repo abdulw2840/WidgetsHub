@@ -207,10 +207,7 @@ object BoostController {
         before: MemorySnapshot,
     ): CleanSummary {
         val rootManager = RootRingerManager.get(context)
-        val cachedRoot = rootManager.getCachedRootState()
-        val tryRoot = WidgetPrefs.wasRootKnownGranted(context) ||
-            cachedRoot == true ||
-            (cachedRoot == null && !rootManager.isSessionRootDenied() && !WidgetPrefs.isBoostNonRootPromptDismissed(context))
+        val tryRoot = rootManager.isRootActive() || rootManager.shouldAttemptRoot()
 
         if (tryRoot) {
             val bundle = rootManager.cleanJunkAndBoost()

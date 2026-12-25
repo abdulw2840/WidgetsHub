@@ -1,189 +1,136 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/WH.Section"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="12dp"
-    android:orientation="vertical">
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/surface_style_label"
-        android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-    <RadioGroup
-        android:id="@+id/rg_surface_style"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal">
-
-        <RadioButton
-            android:id="@+id/rb_surface_default"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/surface_style_default"
-            android:textSize="12sp" />
-
-        <RadioButton
-            android:id="@+id/rb_surface_translucent"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/surface_style_translucent"
-            android:textSize="12sp" />
-
-        <RadioButton
-            android:id="@+id/rb_surface_liquid_glass"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1.15"
-            android:text="@string/surface_style_liquid_glass"
-            android:textSize="12sp" />
-
-    </RadioGroup>
+    android:layout_height="wrap_content">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
         <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/surface_opacity_label"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
+            style="@style/WH.SectionLabel"
+            android:text="@string/config_section_look" />
 
         <TextView
-            android:id="@+id/tv_surface_opacity_pct"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceLabelLarge" />
+            style="@style/WH.FieldLabel"
+            android:text="@string/surface_style_label" />
 
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/rg_surface_style"
+            style="@style/WH.Segments">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/rb_surface_default"
+                style="@style/WH.Segment"
+                android:text="@string/surface_style_default" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/rb_surface_translucent"
+                style="@style/WH.Segment"
+                android:text="@string/surface_style_translucent" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/rb_surface_liquid_glass"
+                style="@style/WH.Segment"
+                android:text="@string/surface_style_liquid_glass" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/surface_opacity_label"
+                android:textAppearance="?attr/textAppearanceTitleSmall"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:id="@+id/tv_surface_opacity_pct"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="?attr/textAppearanceLabelLargeEmphasized"
+                android:textColor="?attr/colorPrimary" />
+        </LinearLayout>
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/slider_surface_opacity"
+            style="@style/Widget.Material3Expressive.Slider.Small"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/surface_opacity_label"
+            android:stepSize="1"
+            android:value="100"
+            android:valueFrom="0"
+            android:valueTo="100"
+            app:labelBehavior="gone"
+            app:tickVisible="false" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_preset_clear"
+                style="@style/WH.Segment"
+                android:layout_marginEnd="6dp"
+                android:text="@string/surface_preset_clear" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_preset_soft"
+                style="@style/WH.Segment"
+                android:layout_marginEnd="6dp"
+                android:text="@string/surface_preset_soft" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_preset_frost"
+                style="@style/WH.Segment"
+                android:layout_marginEnd="6dp"
+                android:text="@string/surface_preset_frost" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_preset_solid"
+                style="@style/WH.Segment"
+                android:text="@string/surface_preset_solid" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/WH.FieldLabel"
+            android:text="@string/text_contrast_label" />
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/rg_text_contrast"
+            style="@style/WH.Segments">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/rb_contrast_auto"
+                style="@style/WH.Segment"
+                android:text="@string/text_contrast_auto" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/rb_contrast_light"
+                style="@style/WH.Segment"
+                android:text="@string/text_contrast_light" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/rb_contrast_dark"
+                style="@style/WH.Segment"
+                android:text="@string/text_contrast_dark" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_apply_all_appearance"
+            style="@style/WH.Switch"
+            android:layout_marginTop="8dp"
+            android:text="@string/surface_apply_all_widgets" />
     </LinearLayout>
-
-    <com.google.android.material.slider.Slider
-        android:id="@+id/slider_surface_opacity"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:stepSize="1"
-        android:value="100"
-        android:valueFrom="0"
-        android:valueTo="100"
-        app:labelBehavior="floating" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_preset_clear"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
-            android:text="@string/surface_preset_clear"
-            android:textSize="11sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_preset_soft"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
-            android:text="@string/surface_preset_soft"
-            android:textSize="11sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_preset_frost"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
-            android:text="@string/surface_preset_frost"
-            android:textSize="11sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_preset_solid"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_weight="1"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:paddingLeft="4dp"
-            android:paddingRight="4dp"
-            android:text="@string/surface_preset_solid"
-            android:textSize="11sp" />
-
-    </LinearLayout>
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="@string/text_contrast_label"
-        android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-    <RadioGroup
-        android:id="@+id/rg_text_contrast"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:orientation="horizontal">
-
-        <RadioButton
-            android:id="@+id/rb_contrast_auto"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/text_contrast_auto"
-            android:textSize="12sp" />
-
-        <RadioButton
-            android:id="@+id/rb_contrast_light"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/text_contrast_light"
-            android:textSize="12sp" />
-
-        <RadioButton
-            android:id="@+id/rb_contrast_dark"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/text_contrast_dark"
-            android:textSize="12sp" />
-
-    </RadioGroup>
-
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/switch_apply_all_appearance"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="@string/surface_apply_all_widgets" />
-
-</LinearLayout>
+</com.google.android.material.card.MaterialCardView>

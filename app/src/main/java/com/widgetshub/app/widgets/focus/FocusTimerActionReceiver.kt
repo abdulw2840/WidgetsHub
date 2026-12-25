@@ -5,7 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Unexported receiver driving Focus Timer start/pause, reset/preset cycle, and completion. */
+/** Unexported receiver driving Focus Timer start/pause, reset/skip, minute ticks and completion. */
 class FocusTimerActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,10 +23,12 @@ class FocusTimerActionReceiver : BroadcastReceiver() {
 
             BaseFocusTimerWidgetProvider.ACTION_FOCUS_RESET -> {
                 val pendingResult = goAsync()
-                FocusTimerController.resetOrCyclePreset(context, targetWidgetId = widgetId) {
+                FocusTimerController.resetOrSkip(context, targetWidgetId = widgetId) {
                     pendingResult.finish()
                 }
             }
+
+            BaseFocusTimerWidgetProvider.ACTION_FOCUS_TICK -> FocusTimerController.handleTick(context)
 
             BaseFocusTimerWidgetProvider.ACTION_FOCUS_COMPLETE -> {
                 val pendingResult = goAsync()

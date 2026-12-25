@@ -23,7 +23,7 @@
             android:fontFeatureSettings="tnum"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:textStyle="bold"
+            android:fontVariationSettings="'wght' 620, 'ROND' 100"
             android:visibility="gone" />
 
     </FrameLayout>

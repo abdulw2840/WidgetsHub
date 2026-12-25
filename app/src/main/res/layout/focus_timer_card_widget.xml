@@ -21,39 +21,57 @@
             android:layout_height="match_parent"
             android:fontFamily="@font/googlesansflex_variable"
             android:fontFeatureSettings="tnum"
-            android:gravity="center"
+            android:fontVariationSettings="'wght' 620, 'ROND' 100"
+            android:gravity="start|center_vertical"
             android:includeFontPadding="false"
-            android:textStyle="bold"
+            android:maxLines="1"
             android:visibility="gone" />
 
     </FrameLayout>
 
+    <!-- Top 70%: start / pause. Bottom 30%: start / pause (left) and reset / skip (right). -->
     <LinearLayout
         android:id="@+id/focus_touch_overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
         <FrameLayout
             android:id="@+id/btn_focus_toggle"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="2"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="7"
             android:background="@drawable/widget_card_ripple"
             android:clickable="true"
             android:contentDescription="@string/focus_toggle_desc"
             android:focusable="true" />
 
-        <FrameLayout
-            android:id="@+id/btn_focus_reset"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@drawable/widget_card_ripple"
-            android:clickable="true"
-            android:contentDescription="@string/focus_reset_desc"
-            android:focusable="true" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="3"
+            android:orientation="horizontal">
 
+            <FrameLayout
+                android:id="@+id/btn_focus_toggle_alt"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="2.4"
+                android:background="@drawable/widget_pill_ripple"
+                android:clickable="true"
+                android:contentDescription="@string/focus_toggle_desc"
+                android:focusable="true" />
+
+            <FrameLayout
+                android:id="@+id/btn_focus_reset"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/widget_circle_ripple"
+                android:clickable="true"
+                android:contentDescription="@string/focus_reset_desc"
+                android:focusable="true" />
+        </LinearLayout>
     </LinearLayout>
 
 </FrameLayout>

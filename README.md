@@ -1,12 +1,24 @@
 # WidgetsHub
 
-**WidgetsHub** (`v2.0.4`) is a lightweight, widget-only Android home screen suite featuring **30 custom widgets across 8 families** — designed natively for Pixel Launcher and any third-party Android launcher, with **zero app drawer clutter**, **no ads or trackers**, and **hardened local privacy**.
+**WidgetsHub** (`v2.1.0`) is a home screen widget suite with **30 widgets across 9 families**, sorted from **Basic** to **Advanced**, plus a clean **Material 3 Expressive** app to browse, preview and add them. No ads, no trackers, hardened local privacy. Prefer it out of sight? One switch hides the app icon from your app drawer.
 
 Every core widget ships in **four visual styles**:
-- **Classic Color** — High-contrast hardware-inspired accents
+- **Classic** — High-contrast hardware-inspired accents
 - **Monochrome** — Crisp Light / Dark minimalist finish
-- **Material You** — Pure Material 3 dynamic Monet palette (reacts to wallpaper on Android 12+)
-- **Liquid Glass** — Optical translucent glass with dynamic specular rims & wallpaper-adaptive legibility
+- **Material You** — Pure Material 3 dynamic palette (follows your wallpaper on Android 12+)
+- **Liquid Glass** — Optical translucent glass with specular rims and wallpaper-adaptive legibility
+
+### New in 2.1.0
+- **An app you can open.** Live previews of every widget in every style, grouped Basic → Advanced, with one-tap **Add to home screen**.
+- **Hide the app icon** from Settings any time. WidgetsHub stays reachable from any widget's settings and from App info.
+- **Focus Timer, rebuilt as a liquid timer.** The widget itself drains as the phase runs, with its own colour for focus, short break and long break. Real Pomodoro cycle, round dots, auto-start and a daily count.
+- **Weather forecast, rebuilt as a sky scene.** A large weather illustration, a giant temperature, an hourly temperature curve on wide sizes and daily range bars on tall ones.
+- **System Info, rebuilt.** A bold battery block with charging power, plus rings for memory, storage and CPU heat.
+- **Settings sheets, rebuilt.** Long-press any widget → Settings opens a faster Material 3 Expressive sheet.
+- **Root without buttons.** Root is picked up automatically as soon as you grant it.
+- **First-start guide** that explains each optional permission, plus the Telegram channel.
+- **Update reminders.** Checks GitHub once a day while the app is open, then downloads, verifies (same app, newer, same signing key) and installs in place.
+- Installs over 2.0.x. Your widgets and settings stay.
 
 <p align="center">
   <img src="docs/previews/home-setup.jpg" width="280" alt="WidgetsHub Home Screen Setup" />
@@ -16,7 +28,7 @@ Every core widget ships in **four visual styles**:
 
 ## Standard (Non-Root) vs. Root (`UID-0`) Experience
 
-**WidgetsHub works out of the box on stock, unrooted Android phones** — root is completely optional and never requested silently in the background. When root access (`Magisk` / `KernelSU` / `APatch` via `libsu`) is granted, four hardware-centric widgets automatically unlock deeper OS-level capabilities that normal apps are sandboxed from:
+**WidgetsHub works out of the box on stock, unrooted Android phones** — root is optional. There is no "Verify root" button: WidgetsHub checks for root when you open the app or a widget's settings, and when you tap an action that benefits from it. Grant root in `Magisk` / `KernelSU` / `APatch` and it is used right away; deny it and everything keeps working the standard way. When root is available, four hardware-centric widgets unlock deeper OS-level capabilities:
 
 | Widget / Feature | Normal User (Unrooted Stock Android) | Rooted Power User (`UID-0` RootService) | How It Affects Real Usage |
 | :--- | :--- | :--- | :--- |
@@ -24,9 +36,9 @@ Every core widget ships in **four visual styles**:
 | **Boost & Clean** | Cleans **WidgetsHub's own cache**, optionally uses **Usage Access** (1-tap prompt) + `ActivityManager.killBackgroundProcesses` + Java GC to trim eligible background apps safely. | Runs system-wide `pm trim-caches`, scans & clears app `/cache` & `/code_cache` across `/data/user/0`, `/data/user_de/0`, `/sdcard/Android/data`, `/data/tombstones`, and `/data/anr` (strictly preserving databases, logins & prefs), executes `am kill-all`, and drops kernel page caches (`drop_caches`). | **Reclaims hundreds of MBs to GBs of storage cache and RAM** across *all* apps instead of trimming background processes one-by-one. |
 | **System Info (Vitals)** | Shows live **Battery %**, charging wattage/mA, battery temperature, **RAM**, **Storage**, and any `/sys` CPU/thermal nodes left readable by your ROM's SELinux policy. | Directly reads kernel sysfs nodes (`/sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq` & `/sys/class/thermal/thermal_zone*`) when restricted by Android 10–15 SELinux rules. | Unlocks accurate **SoC / CPU peak & average thermal temperatures and live per-core CPU MHz clocks** on locked-down kernels where normal apps only see battery temps. |
 | **Quick Toggles** | **Flashlight** works immediately via `CameraManager` (no camera permission required). **Auto-Rotate** & **Caffeine (30m timeout)** open a one-time prompt to grant **Modify System Settings (`WRITE_SETTINGS`)**, then toggle in 1 tap. | Writes `accelerometer_rotation` & `screen_off_timeout` directly at `UID-0`. | **Instant 1-tap Auto-Rotate & Caffeine right away** without granting `WRITE_SETTINGS` special access. |
-| **Weather, Clocks & Focus** | **100% Identical** | **100% Identical** | Weather Pills, Forecast Cards, Digital Clock, Analog Clock, and Focus Timer work with **zero root** and identical animations. |
+| **Weather, Clocks & Focus** | **100% Identical** | **100% Identical** | Weather, Weather forecast, Digital Clock, Analog Clock and Focus Timer work with **zero root** and identical animations. |
 
-> **Root Safety Guarantee**: WidgetsHub never runs arbitrary user shell commands and never probes `su` implicitly in the background. Its privileged AIDL service (`IRootRingerService.aidl`) strictly allowlists **4 scoped actions** (`setRingerModeInternal`, `cleanJunkAndBoost`, `readHardwareVitals`, and bounded `accelerometer_rotation`/`screen_off_timeout` writes), and every user tap triggers an explicit **Verify Root / Grant Non-Root Permission** flow only when needed.
+> **Root Safety Guarantee**: WidgetsHub never runs arbitrary shell commands. It only asks for root while you are using it (opening the app or a settings sheet, or tapping a root-capable action), never from background timers. Its privileged AIDL service (`IRootRingerService.aidl`) strictly allowlists **4 scoped actions** (`setRingerModeInternal`, `cleanJunkAndBoost`, `readHardwareVitals`, and bounded `accelerometer_rotation`/`screen_off_timeout` writes). Without root, the matching Android permission (Do Not Disturb, Usage access, Modify system settings) is requested only when a widget needs it.
 
 ---
 
@@ -48,42 +60,25 @@ Every core widget ships in **four visual styles**:
 
 ## Included Widgets (30 Total)
 
-### 1. Ringer Mode Pills (2×1 · 4 variants)
-- `Ringer mode` · `(Monochrome)` · `(Material You)` · `(Liquid Glass)`
-- Switch between **Silent**, **Vibrate**, and **Sound** with spring-interpolated puck motion and tactile haptics.
+### Basic — place it and forget it
+- **Digital Clock** (`4×2`, resizable to `4×1` or `1×4`): 11 typefaces (`Google Sans Flex`, `JetBrains Mono`, `Outfit`, `Instrument Serif`, `DM Serif Display`, `Bebas Neue`, `Syne`, `Space Mono`, `Audiowide`, `Pacifico`, `Caveat`), optional date, wallpaper-adaptive text contrast.
+- **Analog Clock (Material You)** (`2×2`+): Expressive dial (`Circle` or `Squircle`) with optional AM/PM, day, date, time zone and a live seconds dot.
+- **Weather** (`2×1` · 4 styles): Live glyph, temperature and condition from Open-Meteo (no API key). Tap to refresh.
+- **Ringer mode** (`2×1` · 4 styles): Silent, Vibrate and Sound with a sliding puck and haptics.
 
-### 2. Weather Pills (2×1 · 4 variants)
-- `Weather` · `(Monochrome)` · `(Material You)` · `(Liquid Glass)`
-- Live weather glyph, temperature, condition, and tap-to-refresh powered by Open-Meteo (no API key required).
+### Intermediate — tools you tap every day
+- **Quick Toggles** (`2×1`–`4×1` · 4 styles): Torch, Auto-rotate and Caffeine (30-minute stay-awake).
+- **Focus Timer** (`2×1` pill, `2×2`+ card, or circle · 4 styles): a liquid timer: the widget drains as the phase runs. Pomodoro cycle with 15–60 min focus, 3–10 min short breaks, 15–30 min long break every 2–4 rounds, optional auto-start, round dots and a daily count. Tap to start or pause; the side button resets a started phase or skips ahead. Zero-drain: the countdown is a system timer and the level redraws at most once a minute without waking the phone.
+- **Weather forecast** (`2×2`+ · 4 styles): a sky scene with a large weather illustration and a giant temperature, condition and high/low. `2×2` adds the next days; `4×2` adds an hourly temperature curve; taller sizes add the curve plus daily temperature range bars with rain chance.
 
-### 3. Weather Forecast Cards (2×2+ · 4 variants)
-- `Weather forecast` · `(Monochrome)` · `(Material You)` · `(Liquid Glass)`
-- Atmospheric weather hero header, High/Low/Feels-like/Humidity telemetry, and 3–4 day forecast tray.
-
-### 4. Boost & Clean (2×1 Pill / 2×2+ Circle & Card · 4 variants)
-- `Boost & Clean` · `(Monochrome)` · `(Material You)` · `(Liquid Glass)`
-- Live RAM meter with animated sweep boost, background process trimming, cache cleanup, and selectable Card or Circle shape.
-
-### 5. System Info Telemetry (2×2–4×2 · 4 variants)
-- `System Info` · `(Monochrome)` · `(Material You)` · `(Liquid Glass)`
-- Real-time Battery %, Temperature (°C/°F), Charge Wattage/mA, CPU Clock, RAM, and Storage with configurable visible modules.
-
-### 6. Quick Toggles (2×1–4×1 · 4 variants)
-- `Quick Toggles` · `(Monochrome)` · `(Material You)` · `(Liquid Glass)`
-- One-tap **Flashlight**, **Auto-Rotate**, and **Caffeine** (30-minute keep-awake timeout) controls.
-
-### 7. Focus Timer (2×1–2×2 · 4 variants)
-- `Focus Timer` · `(Monochrome)` · `(Material You)` · `(Liquid Glass)`
-- Zero-drain Pomodoro countdown (25m / 15m / 5m presets) with Focus & Break phases, ring progress indicator, and play/pause/reset controls.
-
-### 8. Clocks (2 widgets)
-- **Digital Clock** (`4×2` / resizable to `4×1` or `1×4`): 11 typography options (`Google Sans Flex`, `JetBrains Mono`, `Outfit`, `Instrument Serif`, `DM Serif Display`, `Bebas Neue`, `Syne`, `Space Mono`, `Audiowide`, `Pacifico`, and `Caveat`), optional date display, and wallpaper-adaptive text contrast.
-- **Analog Clock (Material You)** (`2×2`+): Expressive Material You analog dial (`Circle` or `Squircle`) with toggleable AM/PM, Day, Date, Time Zone, and live Seconds dot indicator.
+### Advanced — system power tools
+- **System Info** (`2×1` to `4×2`, tall too · 4 styles): a battery hero block (big percentage, thick gauge, charging watts or current, temperature) and rings for memory, storage and CPU heat with the CPU clock. Pick which readings to show.
+- **Boost & Clean** (`2×1` pill, `2×2` card or circle · 4 styles): Live RAM meter, background trimming and cache cleanup. Deep system-wide clean with root.
 
 ---
 
 ## Appearance & Customization
-Every core widget provides a unified Material 3 settings dialog directly from your launcher's **Widget Settings**:
+Long-press any widget → **Settings** (or tap the tune button on a widget in the app) to open its Material 3 Expressive settings sheet:
 - **Surface Style**: `Default` · `Translucent` · `Liquid Glass`
 - **Background Opacity**: `0%–100%` slider + instant presets (`Clear`, `Soft`, `Frost`, `Solid`)
 - **Text Contrast**: `Auto` · `White` · `Dark` (automatically adapts to bright/dark wallpapers)
@@ -102,9 +97,11 @@ Every core widget provides a unified Material 3 settings dialog directly from yo
 
 [![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=widgetshub)
 
-1. Get **WidgetsHub** via **Orion Store** above or download **`WidgetsHub-v2.0.4-release.apk`** directly from [GitHub Releases](../../releases/latest).
+1. Get **WidgetsHub** via **Orion Store** above or download **`WidgetsHub-v2.1.0-release.apk`** from [GitHub Releases](../../releases/latest). It installs over any earlier version and keeps your widgets and settings.
 2. Install on Android 8.0+ (API 26–35).
-3. Long-press your home screen → **Widgets** → **WidgetsHub**, and drag any widget onto your screen.
+3. Open **WidgetsHub**, pick a widget and a style, tap **Add to home screen**. You can also long-press your home screen → **Widgets** → **WidgetsHub**.
+4. Want the icon gone? **Settings → Show app icon**. Reopen the app from any widget's settings or from App info.
+5. News, updates and support: [Telegram @filexFM](https://t.me/filexFM).
 
 ---
 

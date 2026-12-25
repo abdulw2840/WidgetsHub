@@ -153,12 +153,13 @@ class ClockWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun renderForBox(
+        /** Also used by the app's widget gallery for a live preview ([pendingIntent] = null). */
+        internal fun renderForBox(
             context: Context,
             widgetId: Int,
             boxW: Float,
             boxH: Float,
-            pendingIntent: PendingIntent,
+            pendingIntent: PendingIntent?,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.clock_widget)
             val bounds = WidgetSizeUtils.computeCanvasBounds(
@@ -371,7 +372,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 "setBackgroundResource",
                 if (isWideStrip && boxH < 78f) R.drawable.widget_pill_ripple else R.drawable.widget_card_ripple,
             )
-            views.setOnClickPendingIntent(R.id.clock_touch_overlay, pendingIntent)
+            if (pendingIntent != null) {
+                views.setOnClickPendingIntent(R.id.clock_touch_overlay, pendingIntent)
+            }
             return views
         }
     }

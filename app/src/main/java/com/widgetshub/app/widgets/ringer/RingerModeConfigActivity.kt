@@ -5,110 +5,77 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.RadioGroup
+import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.coroutineScope
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
-import com.widgetshub.app.root.RootRingerManager
+import com.widgetshub.app.ui.ConfigChrome
 import com.widgetshub.app.widgets.WidgetAppearanceHelper
 import com.widgetshub.app.widgets.WidgetRenderExecutor
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.materialswitch.MaterialSwitch
-import kotlinx.coroutines.launch
 
-/** Widget configuration screen reachable via launcher Widget Settings (not App Drawer). */
+/** Ringer widget settings sheet (long-press the widget → Settings, or open from the app). */
 class RingerModeConfigActivity : AppCompatActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private lateinit var tvRootStatus: TextView
+    private lateinit var btnDnd: MaterialButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
-        appWidgetId = intent?.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID,
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-
+        appWidgetId = ConfigChrome.widgetId(this)
         setContentView(R.layout.activity_ringer_config)
+        ConfigChrome.install(this, R.string.ringer_config_title, R.drawable.ic_ringer_vibrate)
 
-        val rgTheme = findViewById<RadioGroup>(R.id.rg_ringer_theme)
-        when (WidgetPrefs.getRingerTheme(this)) {
-            WidgetPrefs.THEME_LIGHT -> rgTheme.check(R.id.rb_theme_light)
-            WidgetPrefs.THEME_DARK -> rgTheme.check(R.id.rb_theme_dark)
-            else -> rgTheme.check(R.id.rb_theme_auto)
-        }
+        val rgTheme = findViewById<MaterialButtonToggleGroup>(R.id.rg_ringer_theme)
+        ConfigChrome.bindTheme(rgTheme, R.id.rb_theme_auto, R.id.rb_theme_light, R.id.rb_theme_dark)
 
         val switchHaptics = findViewById<MaterialSwitch>(R.id.switch_ringer_haptics)
         switchHaptics.isChecked = WidgetPrefs.isRingerHapticsEnabled(this)
         val appearance = WidgetAppearanceHelper.bind(this, appWidgetId)
 
         tvRootStatus = findViewById(R.id.tv_root_status)
-        updateStatusLabel()
-
-        findViewById<MaterialButton>(R.id.btn_verify_root).setOnClickListener {
-            lifecycle.coroutineScope.launch {
-                RootRingerManager.get(this@RingerModeConfigActivity)
-                    .requestOrCheckRoot(explicitUserProbe = true)
-                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    updateStatusLabel()
-                    WidgetRenderExecutor.runRender {
-                        BaseRingerModeWidgetProvider.updateAllActive(this@RingerModeConfigActivity)
-                    }
-                }
-            }
-        }
-
-        findViewById<MaterialButton>(R.id.btn_dnd_access).setOnClickListener {
+        btnDnd = findViewById(R.id.btn_dnd_access)
+        btnDnd.setOnClickListener {
             runCatching {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
             }
         }
 
-        findViewById<MaterialButton>(R.id.btn_save_ringer).setOnClickListener {
-            val mode = when (rgTheme.checkedRadioButtonId) {
-                R.id.rb_theme_light -> WidgetPrefs.THEME_LIGHT
-                R.id.rb_theme_dark -> WidgetPrefs.THEME_DARK
-                else -> WidgetPrefs.THEME_AUTO
-            }
-            WidgetPrefs.setRingerTheme(this, mode)
+        findViewById<MaterialButton>(R.id.config_save).setOnClickListener {
+            val themeChanged = ConfigChrome.saveTheme(rgTheme, R.id.rb_theme_light, R.id.rb_theme_dark)
             WidgetPrefs.setRingerHapticsEnabled(this, switchHaptics.isChecked)
             WidgetAppearanceHelper.save(this, appearance)
-
-            WidgetRenderExecutor.launchRender {
-                WidgetAppearanceHelper.refreshAllWidgets(applicationContext)
+            WidgetAppearanceHelper.refreshAfterSave(this, appearance, themeChanged) {
+                BaseRingerModeWidgetProvider.updateAllActive(it)
             }
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                setResult(
-                    RESULT_OK,
-                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-                )
-            }
-            finish()
+            ConfigChrome.finishSaved(this, appWidgetId)
         }
     }
 
-    private fun updateStatusLabel() {
-        val nm = getSystemService(NotificationManager::class.java)
-        val dndGranted = nm?.isNotificationPolicyAccessGranted == true
-        val rootKnown = WidgetPrefs.wasRootKnownGranted(this) ||
-            RootRingerManager.get(this).getCachedRootState() == true
-        val statusText = when {
-            rootKnown -> getString(R.string.ringer_root_granted)
-            dndGranted -> getString(R.string.ringer_dnd_granted_status)
-            else -> getString(R.string.ringer_root_unavailable)
+    private fun updateStatus(rootActive: Boolean) {
+        val dndGranted = getSystemService(NotificationManager::class.java)
+            ?.isNotificationPolicyAccessGranted == true
+        val text = when {
+            rootActive -> getString(R.string.ringer_status_root)
+            dndGranted -> getString(R.string.ringer_status_dnd)
+            else -> getString(R.string.ringer_status_none)
         }
-        tvRootStatus.text = getString(R.string.ringer_config_root_status, statusText)
+        ConfigChrome.showStatus(tvRootStatus, rootActive || dndGranted, text)
+        btnDnd.visibility = if (rootActive || dndGranted) View.GONE else View.VISIBLE
     }
 
     override fun onResume() {
         super.onResume()
-        updateStatusLabel()
-        WidgetRenderExecutor.launchRender {
-            BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+        ConfigChrome.watchRoot(this) { root ->
+            updateStatus(root)
+            WidgetRenderExecutor.launchRender {
+                BaseRingerModeWidgetProvider.updateAllActive(applicationContext)
+            }
         }
     }
 }

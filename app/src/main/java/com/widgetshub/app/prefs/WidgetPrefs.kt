@@ -274,6 +274,21 @@ object WidgetPrefs {
     fun getCachedForecast(context: Context): String =
         prefs(context).getString("weather_cached_forecast", "").orEmpty()
 
+    fun getCachedHourly(context: Context): String =
+        prefs(context).getString("weather_cached_hourly", "").orEmpty()
+
+    fun getCachedSunrise(context: Context): String =
+        prefs(context).getString("weather_cached_sunrise", "").orEmpty()
+
+    fun getCachedSunset(context: Context): String =
+        prefs(context).getString("weather_cached_sunset", "").orEmpty()
+
+    fun getCachedWind(context: Context): String =
+        prefs(context).getString("weather_cached_wind", "").orEmpty()
+
+    fun getCachedPrecipToday(context: Context): Int =
+        prefs(context).getInt("weather_cached_precip_today", -1)
+
     fun saveCachedWeather(
         context: Context,
         temp: String,
@@ -286,6 +301,11 @@ object WidgetPrefs {
         feelsLike: String,
         humidity: String,
         forecastEncoded: String,
+        hourlyEncoded: String = "",
+        sunrise: String = "",
+        sunset: String = "",
+        wind: String = "",
+        precipToday: Int = -1,
     ) {
         SensitivePrefsCrypto.putEncrypted(context, "enc_weather_resolved_city", resolvedCity)
         prefs(context).edit()
@@ -299,6 +319,11 @@ object WidgetPrefs {
             .putString("weather_cached_feels_like", feelsLike)
             .putString("weather_cached_humidity", humidity)
             .putString("weather_cached_forecast", forecastEncoded)
+            .putString("weather_cached_hourly", hourlyEncoded)
+            .putString("weather_cached_sunrise", sunrise)
+            .putString("weather_cached_sunset", sunset)
+            .putString("weather_cached_wind", wind)
+            .putInt("weather_cached_precip_today", precipToday)
             .apply()
     }
 
@@ -429,12 +454,75 @@ object WidgetPrefs {
 
     // --- Focus Pomodoro Timer Widgets ---
 
+    const val FOCUS_PHASE_FOCUS = 0
+    const val FOCUS_PHASE_SHORT_BREAK = 1
+    const val FOCUS_PHASE_LONG_BREAK = 2
+
+    /** Legacy single preset (v2.0.x). Still written so older readers stay consistent. */
     fun getFocusPresetMinutes(context: Context): Int =
         prefs(context).getInt("focus_preset_minutes", 25).coerceIn(1, 90)
 
     fun setFocusPresetMinutes(context: Context, minutes: Int) {
         prefs(context).edit().putInt("focus_preset_minutes", minutes.coerceIn(1, 90)).apply()
     }
+
+    fun getFocusLengthMin(context: Context): Int {
+        val sp = prefs(context)
+        val stored = sp.getInt("focus_len_min", -1)
+        if (stored in 1..180) return stored
+        // First run after the update: keep a custom focus length the user picked in v2.0.x.
+        val legacy = sp.getInt("focus_preset_minutes", 25)
+        val wasBreak = sp.getBoolean("focus_break_phase", false)
+        return if (!wasBreak && legacy in 10..90) legacy else 25
+    }
+
+    fun getFocusShortBreakMin(context: Context): Int =
+        prefs(context).getInt("focus_short_min", 5).coerceIn(1, 60)
+
+    fun getFocusLongBreakMin(context: Context): Int =
+        prefs(context).getInt("focus_long_min", 15).coerceIn(1, 90)
+
+    fun getFocusRounds(context: Context): Int =
+        prefs(context).getInt("focus_rounds", 4).coerceIn(2, 6)
+
+    fun isFocusAutoStart(context: Context): Boolean =
+        prefs(context).getBoolean("focus_auto_start", false)
+
+    fun saveFocusPlan(
+        context: Context,
+        focusMin: Int,
+        shortBreakMin: Int,
+        longBreakMin: Int,
+        rounds: Int,
+        autoStart: Boolean,
+    ) {
+        prefs(context).edit()
+            .putInt("focus_len_min", focusMin.coerceIn(1, 180))
+            .putInt("focus_short_min", shortBreakMin.coerceIn(1, 60))
+            .putInt("focus_long_min", longBreakMin.coerceIn(1, 90))
+            .putInt("focus_rounds", rounds.coerceIn(2, 6))
+            .putBoolean("focus_auto_start", autoStart)
+            .apply()
+    }
+
+    fun getFocusPhaseMinutes(context: Context, phase: Int): Int = when (phase) {
+        FOCUS_PHASE_SHORT_BREAK -> getFocusShortBreakMin(context)
+        FOCUS_PHASE_LONG_BREAK -> getFocusLongBreakMin(context)
+        else -> getFocusLengthMin(context)
+    }
+
+    fun getFocusPhase(context: Context): Int {
+        val sp = prefs(context)
+        if (sp.contains("focus_phase")) {
+            return sp.getInt("focus_phase", FOCUS_PHASE_FOCUS)
+                .coerceIn(FOCUS_PHASE_FOCUS, FOCUS_PHASE_LONG_BREAK)
+        }
+        return if (sp.getBoolean("focus_break_phase", false)) FOCUS_PHASE_SHORT_BREAK else FOCUS_PHASE_FOCUS
+    }
+
+    /** Focus rounds finished in the current cycle (resets after the long break). */
+    fun getFocusCyclePos(context: Context): Int =
+        prefs(context).getInt("focus_cycle_pos", 0).coerceAtLeast(0)
 
     fun isFocusRunning(context: Context): Boolean =
         prefs(context).getBoolean("focus_running", false)
@@ -443,18 +531,38 @@ object WidgetPrefs {
         prefs(context).getLong("focus_end_elapsed_ms", 0L)
 
     fun getFocusRemainingMs(context: Context): Long =
-        prefs(context).getLong("focus_remaining_ms", getFocusPresetMinutes(context) * 60_000L)
+        prefs(context).getLong("focus_remaining_ms", -1L)
 
     fun isFocusBreakPhase(context: Context): Boolean =
-        prefs(context).getBoolean("focus_break_phase", false)
+        getFocusPhase(context) != FOCUS_PHASE_FOCUS
 
-    fun getFocusCompletedSessions(context: Context): Int =
-        prefs(context).getInt("focus_completed_sessions", 0)
+    private fun todayKey(): Long = java.time.LocalDate.now().toEpochDay()
+
+    fun getFocusTodayCount(context: Context): Int {
+        val sp = prefs(context)
+        return if (sp.getLong("focus_today_day", -1L) == todayKey()) sp.getInt("focus_today_count", 0) else 0
+    }
+
+    fun getFocusTodayMs(context: Context): Long {
+        val sp = prefs(context)
+        return if (sp.getLong("focus_today_day", -1L) == todayKey()) sp.getLong("focus_today_ms", 0L) else 0L
+    }
+
+    fun addFocusToday(context: Context, focusMs: Long) {
+        val count = getFocusTodayCount(context) + 1
+        val ms = getFocusTodayMs(context) + focusMs.coerceAtLeast(0L)
+        prefs(context).edit()
+            .putLong("focus_today_day", todayKey())
+            .putInt("focus_today_count", count)
+            .putLong("focus_today_ms", ms)
+            .putInt("focus_completed_sessions", prefs(context).getInt("focus_completed_sessions", 0) + 1)
+            .apply()
+    }
 
     fun getFocusShape(context: Context, widgetId: Int = -1): Int {
         val sp = prefs(context)
         return if (widgetId > 0) {
-            sp.getInt("focus_shape_mode_$widgetId", SHAPE_AUTO)
+            sp.getInt("focus_shape_mode_$widgetId", sp.getInt("focus_shape_mode", SHAPE_AUTO))
         } else {
             sp.getInt("focus_shape_mode", SHAPE_AUTO)
         }
@@ -475,15 +583,17 @@ object WidgetPrefs {
         running: Boolean,
         endElapsedMs: Long,
         remainingMs: Long,
-        isBreakPhase: Boolean,
-        completedSessions: Int = getFocusCompletedSessions(context),
+        phase: Int,
+        cyclePos: Int = getFocusCyclePos(context),
     ) {
         prefs(context).edit()
             .putBoolean("focus_running", running)
             .putLong("focus_end_elapsed_ms", endElapsedMs)
             .putLong("focus_remaining_ms", remainingMs.coerceAtLeast(0L))
-            .putBoolean("focus_break_phase", isBreakPhase)
-            .putInt("focus_completed_sessions", completedSessions.coerceAtLeast(0))
+            .putInt("focus_phase", phase)
+            .putBoolean("focus_break_phase", phase != FOCUS_PHASE_FOCUS)
+            .putInt("focus_cycle_pos", cyclePos.coerceAtLeast(0))
+            .putInt("focus_preset_minutes", getFocusPhaseMinutes(context, phase).coerceIn(1, 90))
             .apply()
     }
 

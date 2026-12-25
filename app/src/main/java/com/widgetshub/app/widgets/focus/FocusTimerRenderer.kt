@@ -5,26 +5,26 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RadialGradient
+import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
+import android.text.format.DateFormat
 import androidx.core.graphics.ColorUtils
 import com.widgetshub.app.R
 import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.widgets.WidgetCanvasUtils
-import com.widgetshub.app.widgets.WidgetMaterialYouPalette
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
+import java.util.Date
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Adaptive Nothing OS / Monochrome / Material You Canvas renderer for Focus Timer.
- * Features Material rounded icons, dotted Nothing orbital countdown dial on Circle & 2x2 Card,
- * live Google Sans Flex Chronometer overlay while running, and silky halo transitions.
+ * Pomodoro "liquid timer" (Material 3 Expressive). The widget itself is the progress: a bold colour
+ * block that drains as the phase runs (left to right on the pill, a liquid level on card and circle).
+ * Each phase has its own colour family. While running, the digits are a live Chronometer placed
+ * exactly over [RenderedFocus.chronoPad*]; the level is redrawn once a minute.
  */
 object FocusTimerRenderer {
 
@@ -44,6 +44,20 @@ object FocusTimerRenderer {
         val touchBottomPx: Int = 0,
     )
 
+    /** Colours for one phase. [fill] is the remaining-time block drawn over [container]. */
+    private class Tones(
+        val container: Int,
+        val fill: Int,
+        val ink: Int,
+        val subInk: Int,
+        val accent: Int,
+        val onAccent: Int,
+        val soft: Int,
+    )
+
+    private const val TIME_WEIGHT = 620
+    private const val LABEL_WEIGHT = 650
+
     fun render(
         context: Context,
         themeStyle: WidgetThemeStyle,
@@ -54,10 +68,10 @@ object FocusTimerRenderer {
         haloProgress: Float = 1f,
         pressScale: Float = 1f,
         maxDimPx: Int = 960,
+        drawLiveDigits: Boolean = false,
     ): RenderedFocus {
         val isCircle = WidgetPrefs.getFocusShape(context, widgetId) == WidgetPrefs.SHAPE_CIRCLE
-        val isSquare = !isCircle && boxHeightDp >= 96f && boxWidthDp < boxHeightDp * 1.45f
-
+        val isCard = !isCircle && boxHeightDp >= 96f
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
             boxWidthDp = boxWidthDp,
@@ -65,733 +79,542 @@ object FocusTimerRenderer {
             minWidthDp = if (isCircle) 58f else 110f,
             minHeightDp = when {
                 isCircle -> 58f
-                isSquare -> 96f
+                isCard -> 96f
                 else -> 44f
             },
             maxDimPx = maxDimPx,
         )
-        val bmpW = bounds.widthPx
-        val bmpH = bounds.heightPx
-        val d = bounds.density
-
-        val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val scratch = WidgetCanvasUtils.scratch()
+        val bitmap = Bitmap.createBitmap(bounds.widthPx, bounds.heightPx, Bitmap.Config.ARGB_8888)
         val surface = WidgetCanvasUtils.resolveSurfaceColors(context, themeStyle, widgetId)
-        val accent = resolveAccent(state, themeStyle, surface)
-
-        val progress = if (state.totalMs > 0L) {
-            (state.remainingMs.toFloat() / state.totalMs.toFloat()).coerceIn(0f, 1f)
-        } else {
-            1f
-        }
-        val phaseLabel = context.getString(
-            if (state.isBreakPhase) R.string.focus_phase_break else R.string.focus_phase_focus,
+        val c = Ctx(
+            context = context,
+            canvas = Canvas(bitmap),
+            w = bounds.widthPx.toFloat(),
+            h = bounds.heightPx.toFloat(),
+            d = bounds.density,
+            state = state,
+            remaining = if (state.totalMs > 0L) (state.remainingMs.toFloat() / state.totalMs).coerceIn(0f, 1f) else 1f,
+            phaseLabel = context.getString(FocusTimerController.phaseLabelRes(state.phase)),
+            timeText = FocusTimerController.formatDuration(state.remainingMs),
+            haloProgress = haloProgress,
+            pressScale = pressScale,
+            surface = surface,
+            tones = resolveTones(state.phase, themeStyle, surface),
+            scratch = WidgetCanvasUtils.scratch(),
+            staticDigits = drawLiveDigits || !state.running,
         )
-        val timeText = FocusTimerController.formatDuration(state.remainingMs)
-        val invScale = 1f / bounds.scaleDown
-
-        val chronoRect = RectF()
-        val touchRect = RectF(0f, 0f, bmpW.toFloat(), bmpH.toFloat())
-        val chronoSp: Float
-        val touchVertical: Boolean
-
-        when {
-            isCircle -> {
-                touchVertical = true
-                chronoSp = renderCircle(
-                    canvas = canvas,
-                    w = bmpW.toFloat(),
-                    h = bmpH.toFloat(),
-                    d = d,
-                    state = state,
-                    progress = progress,
-                    phaseLabel = phaseLabel,
-                    timeText = timeText,
-                    haloProgress = haloProgress,
-                    pressScale = pressScale,
-                    surface = surface,
-                    accent = accent,
-                    scratch = scratch,
-                    outChronoRect = chronoRect,
-                    outTouchRect = touchRect,
-                )
-            }
-
-            isSquare -> {
-                touchVertical = true
-                chronoSp = renderSquareCard(
-                    canvas = canvas,
-                    w = bmpW.toFloat(),
-                    h = bmpH.toFloat(),
-                    d = d,
-                    state = state,
-                    progress = progress,
-                    phaseLabel = phaseLabel,
-                    timeText = timeText,
-                    haloProgress = haloProgress,
-                    pressScale = pressScale,
-                    surface = surface,
-                    accent = accent,
-                    scratch = scratch,
-                    outChronoRect = chronoRect,
-                    outTouchRect = touchRect,
-                )
-            }
-
-            else -> {
-                touchVertical = false
-                chronoSp = renderPill(
-                    canvas = canvas,
-                    w = bmpW.toFloat(),
-                    h = bmpH.toFloat(),
-                    d = d,
-                    state = state,
-                    progress = progress,
-                    phaseLabel = phaseLabel,
-                    timeText = timeText,
-                    haloProgress = haloProgress,
-                    pressScale = pressScale,
-                    surface = surface,
-                    accent = accent,
-                    scratch = scratch,
-                    outChronoRect = chronoRect,
-                    outTouchRect = touchRect,
-                )
-            }
+        val timePx = when {
+            isCircle -> renderCircle(c)
+            isCard -> renderCard(c)
+            else -> renderPill(c)
         }
-
+        val inv = 1f / bounds.scaleDown
+        val bw = bounds.widthPx
+        val bh = bounds.heightPx
         return RenderedFocus(
             bitmap = bitmap,
-            primaryTextColor = surface.primaryText,
-            chronoTextSp = chronoSp.coerceIn(9f, 28f),
-            chronoPadLeftPx = (chronoRect.left * invScale).roundToInt().coerceAtLeast(0),
-            chronoPadTopPx = (chronoRect.top * invScale).roundToInt().coerceAtLeast(0),
-            chronoPadRightPx = ((bmpW - chronoRect.right) * invScale).roundToInt().coerceAtLeast(0),
-            chronoPadBottomPx = ((bmpH - chronoRect.bottom) * invScale).roundToInt().coerceAtLeast(0),
-            touchIsVertical = touchVertical,
+            primaryTextColor = c.tones.ink,
+            chronoTextSp = (timePx / c.d).coerceIn(9f, 64f),
+            chronoPadLeftPx = (c.chrono.left * inv).roundToInt().coerceAtLeast(0),
+            chronoPadTopPx = (c.chrono.top * inv).roundToInt().coerceAtLeast(0),
+            chronoPadRightPx = ((bw - c.chrono.right) * inv).roundToInt().coerceAtLeast(0),
+            chronoPadBottomPx = ((bh - c.chrono.bottom) * inv).roundToInt().coerceAtLeast(0),
+            touchIsVertical = isCard,
             isCircle = isCircle,
-            touchLeftPx = (touchRect.left * invScale).roundToInt().coerceAtLeast(0),
-            touchTopPx = (touchRect.top * invScale).roundToInt().coerceAtLeast(0),
-            touchRightPx = ((bmpW - touchRect.right) * invScale).roundToInt().coerceAtLeast(0),
-            touchBottomPx = ((bmpH - touchRect.bottom) * invScale).roundToInt().coerceAtLeast(0),
+            touchLeftPx = (c.touch.left * inv).roundToInt().coerceAtLeast(0),
+            touchTopPx = (c.touch.top * inv).roundToInt().coerceAtLeast(0),
+            touchRightPx = ((bw - c.touch.right) * inv).roundToInt().coerceAtLeast(0),
+            touchBottomPx = ((bh - c.touch.bottom) * inv).roundToInt().coerceAtLeast(0),
         )
     }
 
-    private fun renderPill(
-        canvas: Canvas,
-        w: Float,
-        h: Float,
-        d: Float,
-        state: FocusTimerController.FocusState,
-        progress: Float,
-        phaseLabel: String,
-        timeText: String,
-        haloProgress: Float,
-        pressScale: Float,
-        surface: WidgetCanvasUtils.SurfaceColors,
-        accent: Int,
-        scratch: WidgetCanvasUtils.RenderScratch,
-        outChronoRect: RectF,
-        outTouchRect: RectF,
-    ): Float {
-        val pillRect = WidgetCanvasUtils.computePillRect(
-            w = w,
-            h = h,
-            d = d,
-            padH = 5f * d,
-            padV = 4f * d,
-            maxPillHDp = 53f,
-            maxWidthRatio = 3.16f,
-            minWidthRatio = 2.50f,
-            outRect = scratch.rectA,
-        )
-        outTouchRect.set(pillRect)
-        val pillH = pillRect.height()
-
-        canvas.save()
-        canvas.scale(pressScale, pressScale, pillRect.centerX(), pillRect.centerY())
-        WidgetCanvasUtils.drawRoundedSurface(canvas, pillRect, pillH / 2f, surface, d, scratch)
-
-        val slotPad = 4.5f * d
-        val orbDiameter = (pillH - slotPad * 2f).coerceAtLeast(18f * d)
-        val orbR = orbDiameter / 2f
-        val cy = pillRect.centerY()
-
-        // Left: Orbital Play/Pause Ring
-        val leftCx = pillRect.left + slotPad + orbR
-        scratch.fillPaint.shader = null
-        scratch.fillPaint.color = surface.surfaceVariant
-        canvas.drawCircle(leftCx, cy, orbR - 1f * d, scratch.fillPaint)
-
-        val arcRect = scratch.rectB.apply {
-            set(leftCx - orbR + 2f * d, cy - orbR + 2f * d, leftCx + orbR - 2f * d, cy + orbR - 2f * d)
-        }
-        scratch.strokePaint.pathEffect = null
-        scratch.strokePaint.strokeCap = Paint.Cap.ROUND
-        scratch.strokePaint.strokeWidth = 2.4f * d
-        scratch.strokePaint.color = ColorUtils.setAlphaComponent(accent, 65)
-        canvas.drawArc(arcRect, -90f, 360f, false, scratch.strokePaint)
-        scratch.strokePaint.color = accent
-        canvas.drawArc(arcRect, -90f, 360f * progress, false, scratch.strokePaint)
-
-        if (haloProgress < 1f) {
-            val alpha = ((1f - haloProgress) * 165).roundToInt().coerceIn(0, 255)
-            val maxSafeR = min(min(cy - 1.5f * d, h - cy - 1.5f * d), min(leftCx - 1.5f * d, w - leftCx - 1.5f * d))
-            WidgetCanvasUtils.drawDotHalo(
-                canvas,
-                leftCx,
-                cy,
-                (orbR + haloProgress * 2.6f * d).coerceAtMost(maxSafeR),
-                accent,
-                alpha,
-                d,
-                scratch = scratch,
-            )
-        }
-
-        drawPlayPauseGlyph(canvas, leftCx, cy, orbDiameter * 0.50f, surface.primaryText, state.running, d, scratch)
-
-        // Right: Reset arrows / Cycle Preset mini orb
-        val rightCx = pillRect.right - slotPad - orbR
-        scratch.fillPaint.color = ColorUtils.setAlphaComponent(accent, if (surface.isDark) 42 else 28)
-        canvas.drawCircle(rightCx, cy, orbR - 2.5f * d, scratch.fillPaint)
-        val isResettable = state.running || state.remainingMs < state.totalMs - 1000L
-        if (isResettable) {
-            WidgetCanvasUtils.drawVectorIcon(
-                canvas = canvas,
-                srcPath = WidgetCanvasUtils.PATH_RESET_ARROWS,
-                cx = rightCx,
-                cy = cy,
-                sizePx = orbDiameter * 0.46f,
-                color = accent,
-                scratch = scratch,
-            )
-        } else {
-            val p = scratch.textPaint
-            p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-            p.textAlign = Paint.Align.CENTER
-            p.color = accent
-            p.textSize = (orbDiameter * 0.30f).coerceIn(8.5f * d, 12f * d)
-            val mFm = p.fontMetrics
-            canvas.drawText("${state.presetMinutes}m", rightCx, cy - (mFm.ascent + mFm.descent) / 2f, p)
-        }
-
-        // Center area
-        val centerLeft = leftCx + orbR + 5f * d
-        val centerRight = rightCx - orbR - 5f * d
-        val centerMaxW = (centerRight - centerLeft).coerceAtLeast(28f * d)
-        val centerX = (centerLeft + centerRight) / 2f
-
-        val p = scratch.textPaint
-        p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        p.textAlign = Paint.Align.CENTER
-        p.color = accent
-        p.textSize = (pillH * 0.16f).coerceIn(7f * d, 9.5f * d)
-        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
-        val labelFm = p.fontMetrics
-        val labelH = labelFm.descent - labelFm.ascent
-        val labelText = if (state.completedSessions > 0 && !state.running) {
-            "$phaseLabel • ${state.completedSessions}"
-        } else {
-            phaseLabel
-        }
-
-        val innerPadV = (pillH * 0.11f).coerceIn(4f * d, 6.5f * d)
-        val stackGap = 1f * d
-        val maxTimeH = (pillH - innerPadV * 2f - labelH - stackGap).coerceAtLeast(10f * d)
-        val prefTimePx = (pillH * 0.34f).coerceIn(10f * d, 19.5f * d).coerceAtMost(maxTimeH * 0.92f)
-        p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        val fittedTimePx = WidgetCanvasUtils.computeFitTextSize(timeText, p, centerMaxW, prefTimePx, 8.5f * d)
-        p.textSize = fittedTimePx
-        val tFm = p.fontMetrics
-        val timeH = tFm.descent - tFm.ascent
-        val totalStackH = labelH + stackGap + timeH
-        val stackTop = cy - totalStackH / 2f
-
-        p.color = accent
-        p.textSize = (pillH * 0.16f).coerceIn(7f * d, 9.5f * d)
-        canvas.drawText(
-            WidgetCanvasUtils.fitTextWithEllipsis(labelText, p, centerMaxW),
-            centerX,
-            stackTop - labelFm.ascent,
-            p,
-        )
-
-        val timeTop = stackTop + labelH + stackGap
-        val timeBottom = timeTop + timeH
-        outChronoRect.set(centerLeft, (timeTop - 1f * d).coerceAtLeast(pillRect.top), centerRight, (timeBottom + 1f * d).coerceAtMost(pillRect.bottom))
-
-        if (!state.running) {
-            p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-            p.textAlign = Paint.Align.CENTER
-            p.color = surface.primaryText
-            WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
-            p.textSize = fittedTimePx
-            canvas.drawText(
-                timeText,
-                centerX,
-                outChronoRect.centerY() - (tFm.ascent + tFm.descent) / 2f,
-                p,
-            )
-        }
-
-        canvas.restore()
-        return (fittedTimePx / d).coerceIn(9f, 24f)
-    }
-
-    private fun renderCircle(
-        canvas: Canvas,
-        w: Float,
-        h: Float,
-        d: Float,
-        state: FocusTimerController.FocusState,
-        progress: Float,
-        phaseLabel: String,
-        timeText: String,
-        haloProgress: Float,
-        pressScale: Float,
-        surface: WidgetCanvasUtils.SurfaceColors,
-        accent: Int,
-        scratch: WidgetCanvasUtils.RenderScratch,
-        outChronoRect: RectF,
-        outTouchRect: RectF,
-    ): Float {
-        val pad = 7f * d
-        val r = ((min(w, h) - pad * 2f) / 2f).coerceAtLeast(22f * d)
-        val cx = w / 2f
-        val cy = h / 2f
-        outTouchRect.set(cx - r, cy - r, cx + r, cy + r)
-
-        canvas.save()
-        canvas.scale(pressScale, pressScale, cx, cy)
-
-        WidgetCanvasUtils.drawCircleSurface(canvas, cx, cy, r, surface, d, scratch)
-
-        if (!surface.isTranslucent || surface.surfaceAlphaRatio > 0.12f) {
-            val orbAlpha = if (surface.isTranslucent) {
-                (26 * surface.surfaceAlphaRatio).roundToInt().coerceAtLeast(8)
-            } else {
-                if (surface.isDark) 42 else 28
-            }
-            scratch.fillPaint.shader = RadialGradient(
-                cx,
-                cy,
-                r * 0.92f,
-                intArrayOf(
-                    ColorUtils.setAlphaComponent(accent, orbAlpha),
-                    Color.TRANSPARENT,
-                ),
-                null,
-                Shader.TileMode.CLAMP,
-            )
-            canvas.drawCircle(cx, cy, r * 0.92f, scratch.fillPaint)
-            scratch.fillPaint.shader = null
-        }
-
-        val ringInset = (r * 0.14f).coerceIn(4f * d, 9f * d)
-        val ringStroke = (r * 0.095f).coerceIn(2.6f * d, 4.8f * d)
-        val ringR = r - ringInset
-
-        // Delicate Nothing dot perimeter ticks inside the outer rim
-        if (r >= 26f * d) {
-            drawDialTickDots(canvas, cx, cy, ringR, progress, surface, accent, d, scratch)
-        }
-
-        val arcRect = scratch.rectB.apply { set(cx - ringR, cy - ringR, cx + ringR, cy + ringR) }
-        val trackPaint = scratch.strokePaint
-        trackPaint.pathEffect = null
-        trackPaint.strokeWidth = ringStroke
-        trackPaint.strokeCap = Paint.Cap.ROUND
-        trackPaint.color = ColorUtils.setAlphaComponent(surface.surfaceVariant, 220)
-        canvas.drawArc(arcRect, -90f, 360f, false, trackPaint)
-
-        trackPaint.color = accent
-        canvas.drawArc(arcRect, -90f, 360f * progress, false, trackPaint)
-
-        if (haloProgress < 1f) {
-            val alpha = ((1f - haloProgress) * 185).roundToInt().coerceIn(0, 255)
-            WidgetCanvasUtils.drawDotHalo(canvas, cx, cy, r + haloProgress * 3.2f * d, accent, alpha, d, scratch = scratch)
-        }
-
-        val innerW = ringR * 1.44f
-        val p = scratch.textPaint
-        p.textAlign = Paint.Align.CENTER
-        p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
-
-        if (r >= 28f * d) {
-            p.color = accent
-            val labelMaxW = (ringR * 1.16f).coerceAtLeast(20f * d)
-            p.textSize = WidgetCanvasUtils.computeFitTextSize(
-                phaseLabel,
-                p,
-                labelMaxW,
-                (r * 0.165f).coerceIn(7f * d, 10.5f * d),
-                6.4f * d,
-            )
-            val lFm = p.fontMetrics
-            canvas.drawText(
-                WidgetCanvasUtils.fitTextWithEllipsis(phaseLabel, p, labelMaxW),
-                cx,
-                cy - ringR * 0.56f - (lFm.ascent + lFm.descent) / 2f,
-                p,
-            )
-        }
-
-        val timePx = (r * 0.36f).coerceIn(10f * d, 24f * d)
-        val fittedTimePx = WidgetCanvasUtils.computeFitTextSize(timeText, p, innerW, timePx, 8.2f * d)
-        p.textSize = fittedTimePx
-        val tFm = p.fontMetrics
-        val timeHalfH = (tFm.descent - tFm.ascent) / 2f + 1.5f * d
-        val timeCy = cy - r * 0.06f
-        outChronoRect.set(cx - innerW / 2f, (timeCy - timeHalfH).coerceAtLeast(cy - ringR + 2f * d), cx + innerW / 2f, timeCy + timeHalfH)
-
-        if (!state.running) {
-            p.color = surface.primaryText
-            canvas.drawText(timeText, cx, timeCy - (tFm.ascent + tFm.descent) / 2f, p)
-        }
-
-        if (r >= 22f * d) {
-            val btnR = (r * 0.21f).coerceIn(5.2f * d, 14f * d)
-            val btnGap = (r * 0.12f).coerceIn(3f * d, 8f * d)
-            val btnY = cy + ringR * 0.50f
-            val playCx = cx - btnGap / 2f - btnR
-            val resetCx = cx + btnGap / 2f + btnR
-
-            val playFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(accent, 224) else accent
-            if (surface.isLiquidGlass) {
-                val playRect = RectF(playCx - btnR, btnY - btnR, playCx + btnR, btnY + btnR)
-                WidgetCanvasUtils.drawInnerGlassPill(canvas, playRect, btnR, playFill, surface, d, scratch)
-            } else {
-                scratch.fillPaint.shader = null
-                scratch.fillPaint.color = playFill
-                canvas.drawCircle(playCx, btnY, btnR, scratch.fillPaint)
-            }
-            val glyphOnAccent = surface.palette?.onPrimary
-                ?: if (ColorUtils.calculateLuminance(playFill) > 0.55) Color.rgb(20, 22, 26) else Color.WHITE
-            drawPlayPauseGlyph(canvas, playCx, btnY, btnR * 1.15f, glyphOnAccent, state.running, d, scratch)
-
-            if (surface.isLiquidGlass) {
-                val resetRect = RectF(resetCx - btnR, btnY - btnR, resetCx + btnR, btnY + btnR)
-                WidgetCanvasUtils.drawInnerGlassPill(canvas, resetRect, btnR, surface.surfaceVariant, surface, d, scratch)
-            } else {
-                scratch.fillPaint.shader = null
-                scratch.fillPaint.color = surface.surfaceVariant
-                canvas.drawCircle(resetCx, btnY, btnR, scratch.fillPaint)
-            }
-            val isResettable = state.running || state.remainingMs < state.totalMs - 1000L
-            if (isResettable) {
-                WidgetCanvasUtils.drawVectorIcon(
-                    canvas = canvas,
-                    srcPath = WidgetCanvasUtils.PATH_RESET_ARROWS,
-                    cx = resetCx,
-                    cy = btnY,
-                    sizePx = btnR * 1.05f,
-                    color = surface.primaryText,
-                    scratch = scratch,
-                )
-            } else {
-                p.textAlign = Paint.Align.CENTER
-                p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-                p.color = surface.primaryText
-                val presetStr = "${state.presetMinutes}m"
-                p.textSize = WidgetCanvasUtils.computeFitTextSize(
-                    presetStr,
-                    p,
-                    btnR * 1.66f,
-                    (btnR * 0.72f).coerceIn(5.8f * d, 11f * d),
-                    5.5f * d,
-                )
-                WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
-                val mFm = p.fontMetrics
-                canvas.drawText(presetStr, resetCx, btnY - (mFm.ascent + mFm.descent) / 2f, p)
-            }
-        } else if (r >= 18f * d) {
-            drawPlayPauseGlyph(canvas, cx, cy + ringR * 0.48f, (r * 0.26f).coerceIn(8f * d, 12f * d), accent, state.running, d, scratch)
-        }
-
-        canvas.restore()
-        return (fittedTimePx / d).coerceIn(9f, 26f)
-    }
-
-    private fun renderSquareCard(
-        canvas: Canvas,
-        w: Float,
-        h: Float,
-        d: Float,
-        state: FocusTimerController.FocusState,
-        progress: Float,
-        phaseLabel: String,
-        timeText: String,
-        haloProgress: Float,
-        pressScale: Float,
-        surface: WidgetCanvasUtils.SurfaceColors,
-        accent: Int,
-        scratch: WidgetCanvasUtils.RenderScratch,
-        outChronoRect: RectF,
-        outTouchRect: RectF,
-    ): Float {
-        val pad = 6f * d
-        val cardRect = scratch.rectA.apply { set(pad, pad, w - pad, h - pad) }
-        outTouchRect.set(cardRect)
-        val cw = cardRect.width()
-        val ch = cardRect.height()
-
-        canvas.save()
-        canvas.scale(pressScale, pressScale, cardRect.centerX(), cardRect.centerY())
-
-        WidgetCanvasUtils.drawRoundedSurface(canvas, cardRect, min(cw, ch) * 0.16f, surface, d, scratch)
-
-        if (!surface.isTranslucent || surface.surfaceAlphaRatio > 0.12f) {
-            val orbAlpha = if (surface.isTranslucent) {
-                (26 * surface.surfaceAlphaRatio).roundToInt().coerceAtLeast(8)
-            } else {
-                if (surface.isDark) 40 else 24
-            }
-            scratch.fillPaint.shader = RadialGradient(
-                cardRect.centerX(),
-                cardRect.top + ch * 0.42f,
-                min(cw, ch) * 0.44f,
-                intArrayOf(
-                    ColorUtils.setAlphaComponent(accent, orbAlpha),
-                    Color.TRANSPARENT,
-                ),
-                null,
-                Shader.TileMode.CLAMP,
-            )
-            canvas.drawCircle(cardRect.centerX(), cardRect.top + ch * 0.42f, min(cw, ch) * 0.44f, scratch.fillPaint)
-            scratch.fillPaint.shader = null
-        }
-
-        val innerPad = (min(cw, ch) * 0.072f).coerceIn(6.5f * d, 12f * d)
-        val p = scratch.textPaint
-        p.typeface = WidgetCanvasUtils.SANS_MEDIUM_BOLD
-        p.textSize = (ch * 0.078f).coerceIn(8.5f * d, 12.5f * d)
-        p.color = accent
-        p.textAlign = Paint.Align.LEFT
-        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
-        val hFm = p.fontMetrics
-        val headerH = hFm.descent - hFm.ascent
-        val headerTextY = cardRect.top + innerPad - hFm.ascent
-        canvas.drawText(phaseLabel, cardRect.left + innerPad, headerTextY, p)
-
-        if (state.completedSessions > 0) {
-            p.textAlign = Paint.Align.RIGHT
-            p.color = surface.secondaryText
-            val doneStr = "${state.completedSessions} done"
-            val doneMaxW = (cw - innerPad * 2f - p.measureText(phaseLabel) - 6f * d).coerceAtLeast(0f)
-            if (doneMaxW >= 18f * d) {
-                canvas.drawText(
-                    WidgetCanvasUtils.fitTextWithEllipsis(doneStr, p, doneMaxW),
-                    cardRect.right - innerPad,
-                    headerTextY,
-                    p,
-                )
-            }
-        }
-
-        val btnH = (ch * 0.21f).coerceIn(20f * d, 34f * d)
-        val btnY = cardRect.bottom - innerPad - btnH
-        val playW = (cw - innerPad * 2f - 6f * d) * 0.64f
-        val playRect = RectF(cardRect.left + innerPad, btnY, cardRect.left + innerPad + playW, btnY + btnH)
-        val resetRect = RectF(playRect.right + 6f * d, btnY, cardRect.right - innerPad, btnY + btnH)
-
-        // Hero Centerpiece: 300-deg Orbital Focus Dial with Perimeter Dot Markers
-        val dialTop = cardRect.top + innerPad + headerH + 3f * d
-        val dialBottom = btnY - 4f * d
-        val dialH = (dialBottom - dialTop).coerceAtLeast(22f * d)
-        val dialR = (min(cw - innerPad * 2f - 6f * d, dialH - 6f * d) * 0.48f).coerceIn(13f * d, 46f * d)
-        val dialCx = cardRect.centerX()
-        val dialCy = (dialTop + dialBottom) / 2f
-
-        drawDialTickDots(canvas, dialCx, dialCy, dialR + 2.6f * d, progress, surface, accent, d, scratch)
-
-        val dialStroke = (dialR * 0.12f).coerceIn(2.6f * d, 5.0f * d)
-        val dialArc = scratch.rectB.apply { set(dialCx - dialR, dialCy - dialR, dialCx + dialR, dialCy + dialR) }
-        scratch.strokePaint.pathEffect = null
-        scratch.strokePaint.strokeWidth = dialStroke
-        scratch.strokePaint.strokeCap = Paint.Cap.ROUND
-        scratch.strokePaint.color = surface.surfaceVariant
-        canvas.drawArc(dialArc, 125f, 290f, false, scratch.strokePaint)
-
-        scratch.strokePaint.color = accent
-        canvas.drawArc(dialArc, 125f, 290f * progress, false, scratch.strokePaint)
-
-        val innerW = dialR * 1.46f
-        val timePx = (dialR * 0.56f).coerceIn(10f * d, 28f * d)
-        p.textAlign = Paint.Align.CENTER
-        p.color = surface.primaryText
-        val fittedTimePx = WidgetCanvasUtils.computeFitTextSize(timeText, p, innerW, timePx, 8.5f * d)
-        p.textSize = fittedTimePx
-        val tFm = p.fontMetrics
-        val halfTimeH = (tFm.descent - tFm.ascent) / 2f + 1.5f * d
-        outChronoRect.set(dialCx - innerW / 2f, dialCy - halfTimeH, dialCx + innerW / 2f, dialCy + halfTimeH)
-
-        if (!state.running) {
-            canvas.drawText(
-                timeText,
-                dialCx,
-                dialCy - (tFm.ascent + tFm.descent) / 2f,
-                p,
-            )
-        }
-
-        // Bottom Controls
-        val playFill = if (surface.isLiquidGlass) ColorUtils.setAlphaComponent(accent, 224) else accent
-        if (surface.isLiquidGlass) {
-            WidgetCanvasUtils.drawInnerGlassPill(canvas, playRect, btnH / 2f, playFill, surface, d, scratch)
-        } else {
-            scratch.fillPaint.shader = null
-            scratch.fillPaint.color = playFill
-            canvas.drawRoundRect(playRect, btnH / 2f, btnH / 2f, scratch.fillPaint)
-        }
-        val glyphOnAccent = surface.palette?.onPrimary
-            ?: if (ColorUtils.calculateLuminance(playFill) > 0.55) Color.rgb(20, 22, 26) else Color.WHITE
-
-        // Icon + Label inside Start/Pause pill (fitted cleanly to playRect)
-        val btnGlyphSize = (btnH * 0.44f).coerceAtMost(14f * d)
-        val btnText = if (state.running) "Pause" else "Start"
-        p.clearShadowLayer()
-        p.textAlign = Paint.Align.LEFT
-        p.color = glyphOnAccent
-        val maxBtnTextW = (playRect.width() - btnGlyphSize - 10f * d).coerceAtLeast(18f * d)
-        p.textSize = WidgetCanvasUtils.computeFitTextSize(
-            btnText,
-            p,
-            maxBtnTextW,
-            (btnH * 0.36f).coerceIn(8.5f * d, 12.5f * d),
-            7.2f * d,
-        )
-        val bFm = p.fontMetrics
-        val labelW = p.measureText(btnText)
-        val pairW = btnGlyphSize + 3f * d + labelW
-        val pairLeft = playRect.centerX() - pairW / 2f
-        drawPlayPauseGlyph(canvas, pairLeft + btnGlyphSize * 0.42f, playRect.centerY(), btnGlyphSize, glyphOnAccent, state.running, d, scratch)
-        canvas.drawText(btnText, pairLeft + btnGlyphSize + 2f * d, playRect.centerY() - (bFm.ascent + bFm.descent) / 2f, p)
-
-        // Reset / Cycle Preset button
-        WidgetCanvasUtils.drawInnerGlassPill(canvas, resetRect, btnH / 2f, surface.surfaceVariant, surface, d, scratch)
-        WidgetCanvasUtils.applyReadableTextStyle(p, surface, d)
-        p.textAlign = Paint.Align.CENTER
-        p.color = surface.primaryText
-        val isResettable = state.running || state.remainingMs < state.totalMs - 1000L
-        if (isResettable) {
-            WidgetCanvasUtils.drawVectorIcon(
-                canvas = canvas,
-                srcPath = WidgetCanvasUtils.PATH_RESET_ARROWS,
-                cx = resetRect.centerX(),
-                cy = resetRect.centerY(),
-                sizePx = btnH * 0.50f,
-                color = surface.primaryText,
-                scratch = scratch,
-            )
-        } else {
-            val presetStr = "${state.presetMinutes}m"
-            p.textSize = WidgetCanvasUtils.computeFitTextSize(
-                presetStr,
-                p,
-                (resetRect.width() - 6f * d).coerceAtLeast(14f * d),
-                (btnH * 0.36f).coerceIn(8f * d, 12f * d),
-                6.8f * d,
-            )
-            val mFm = p.fontMetrics
-            canvas.drawText(presetStr, resetRect.centerX(), resetRect.centerY() - (mFm.ascent + mFm.descent) / 2f, p)
-        }
-
-        if (haloProgress < 1f) {
-            val alpha = ((1f - haloProgress) * 165).roundToInt().coerceIn(0, 255)
-            WidgetCanvasUtils.drawDotHalo(
-                canvas,
-                dialCx,
-                dialCy,
-                dialR + haloProgress * 4.5f * d,
-                accent,
-                alpha,
-                d,
-                scratch = scratch,
-            )
-        }
-
-        canvas.restore()
-        return (fittedTimePx / d).coerceIn(9f, 28f)
-    }
-
-    private fun drawDialTickDots(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        radius: Float,
-        progress: Float,
-        surface: WidgetCanvasUtils.SurfaceColors,
-        accent: Int,
-        d: Float,
-        scratch: WidgetCanvasUtils.RenderScratch,
+    private class Ctx(
+        val context: Context,
+        val canvas: Canvas,
+        val w: Float,
+        val h: Float,
+        val d: Float,
+        val state: FocusTimerController.FocusState,
+        val remaining: Float,
+        val phaseLabel: String,
+        val timeText: String,
+        val haloProgress: Float,
+        val pressScale: Float,
+        val surface: WidgetCanvasUtils.SurfaceColors,
+        val tones: Tones,
+        val scratch: WidgetCanvasUtils.RenderScratch,
+        val staticDigits: Boolean,
     ) {
-        val count = 16
-        val dotR = 1.25f * d
-        val p = scratch.fillPaint
+        val chrono = RectF()
+        val touch = RectF(0f, 0f, w, h)
+        val clip = Path()
+        val wave = Path()
+        val flex = WidgetCanvasUtils.flex(context)
+
+        fun paint(weight: Int, size: Float, color: Int, align: Paint.Align = Paint.Align.LEFT, tabular: Boolean = false) =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = flex
+                fontVariationSettings = WidgetCanvasUtils.flexAxes(weight)
+                if (tabular) fontFeatureSettings = "tnum"
+                textSize = size
+                this.color = color
+                textAlign = align
+                if (surface.isTranslucent) WidgetCanvasUtils.applyReadableTextStyle(this, surface, d)
+            }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Pill · 2×1 — the pill fills from the left with the remaining time.
+    //   (▶)  24:59              (↻)
+    //        Focus · ● ● ○ ○
+    // ------------------------------------------------------------------------------------------
+    private fun renderPill(c: Ctx): Float {
+        val d = c.d
+        val pill = WidgetCanvasUtils.computePillRect(
+            w = c.w, h = c.h, d = d, padH = 5f * d, padV = 4f * d,
+            maxPillHDp = 58f, maxWidthRatio = 3.5f, minWidthRatio = 2.5f, outRect = RectF(),
+        )
+        c.touch.set(pill)
+        val ph = pill.height()
+        val cy = pill.centerY()
+        val canvas = c.canvas
+        canvas.save()
+        canvas.scale(c.pressScale, c.pressScale, pill.centerX(), cy)
+
+        drawBody(c, pill, ph / 2f) { r ->
+            val right = r.left + r.width() * c.remaining
+            c.scratch.fillPaint.color = c.tones.fill
+            canvas.drawRect(r.left, r.top, right, r.bottom, c.scratch.fillPaint)
+        }
+
+        val inset = (ph * 0.12f).coerceIn(4.5f * d, 7f * d)
+        val playR = ph / 2f - inset
+        val playCx = pill.left + inset + playR
+        drawPlayButton(c, playCx, cy, playR)
+
+        val sideR = (playR * 0.80f).coerceAtLeast(10f * d)
+        val sideCx = pill.right - inset - sideR
+        drawSideButton(c, sideCx, cy, sideR)
+
+        val left = playCx + playR + 8f * d
+        val right = sideCx - sideR - 6f * d
+        val maxW = (right - left).coerceAtLeast(24f * d)
+        val time = c.paint(TIME_WEIGHT, (ph * 0.40f).coerceIn(12f * d, 24f * d), c.tones.ink, tabular = true)
+        time.textSize = WidgetCanvasUtils.computeFitTextSize(c.timeText, time, maxW, time.textSize, 9f * d)
+        val label = c.paint(LABEL_WEIGHT, (ph * 0.17f).coerceIn(7.5f * d, 10.5f * d), c.tones.subInk)
+        val tfm = time.fontMetrics
+        val lfm = label.fontMetrics
+        val timeH = (tfm.descent - tfm.ascent) * 0.92f
+        val labelH = lfm.descent - lfm.ascent
+        val top = cy - (timeH + labelH) / 2f
+        c.chrono.set(left, top, right, top + timeH)
+        if (c.staticDigits) {
+            canvas.drawText(c.timeText, left, c.chrono.centerY() - (tfm.ascent + tfm.descent) / 2f, time)
+        }
+        val labelBase = top + timeH - lfm.ascent
+        val labelText = WidgetCanvasUtils.fitTextWithEllipsis(c.phaseLabel, label, maxW)
+        canvas.drawText(labelText, left, labelBase, label)
+        val dotR = (labelH * 0.16f).coerceIn(1.6f * d, 2.6f * d)
+        val labelW = label.measureText(labelText)
+        if (labelW + 6f * d + dotsWidth(c.state.rounds, dotR) <= maxW) {
+            drawDots(c, left + labelW + 6f * d, labelBase + (lfm.ascent + lfm.descent) / 2f, dotR)
+        }
+        canvas.restore()
+        return time.textSize
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Card · 2×2 and larger — the remaining time is a liquid level.
+    //   Focus                ● ● ○ ○
+    //   24:59
+    //   Ends at 2:35 PM
+    //   [ ▶  Start        ]  [↻]
+    // Touch: top 70 % toggles; bottom 30 % split 2.4 : 1 (toggle | reset/skip).
+    // ------------------------------------------------------------------------------------------
+    private fun renderCard(c: Ctx): Float {
+        val d = c.d
+        val canvas = c.canvas
+        val pad = 4f * d
+        val card = RectF(pad, pad, c.w - pad, c.h - pad)
+        c.touch.set(card)
+        val cw = card.width()
+        val ch = card.height()
+        val corner = (min(cw, ch) * 0.17f).coerceAtMost(32f * d)
+        canvas.save()
+        canvas.scale(c.pressScale, c.pressScale, card.centerX(), card.centerY())
+
+        drawBody(c, card, corner) { r -> drawLiquid(c, r, c.remaining) }
+
+        val inner = (min(cw, ch) * 0.085f).coerceIn(12f * d, 18f * d)
+        val controlsTop = card.bottom - ch * 0.30f
+        val rowBottom = card.bottom - inner
+        val btnH = (rowBottom - controlsTop - 4f * d).coerceIn(28f * d, 54f * d)
+        val rowCy = rowBottom - btnH / 2f
+        val split = card.left + cw * (2.4f / 3.4f)
+        drawPlayPill(c, RectF(card.left + inner, rowCy - btnH / 2f, split - 5f * d, rowCy + btnH / 2f))
+        val sideHalf = min(btnH / 2f, (card.right - inner - split - 5f * d) / 2f)
+        drawSideButton(c, (split + 5f * d + card.right - inner) / 2f, rowCy, sideHalf)
+
+        // Top row: phase label + round dots.
+        val label = c.paint(LABEL_WEIGHT, (ch * 0.085f).coerceIn(10f * d, 15f * d), c.tones.ink)
+        val lfm = label.fontMetrics
+        val labelTop = card.top + inner
+        val labelBase = labelTop - lfm.ascent
+        val dotR = (label.textSize * 0.22f).coerceIn(2.4f * d, 4f * d)
+        val dotsW = dotsWidth(c.state.rounds, dotR)
+        val labelMax = cw - inner * 2f - dotsW - 8f * d
+        canvas.drawText(WidgetCanvasUtils.fitTextWithEllipsis(c.phaseLabel, label, labelMax), card.left + inner, labelBase, label)
+        drawDots(c, card.right - inner - dotsW, labelBase + (lfm.ascent + lfm.descent) / 2f, dotR)
+
+        // Big time + status line.
+        val sub = c.paint(520, (ch * 0.075f).coerceIn(9f * d, 13.5f * d), c.tones.subInk)
+        val sfm = sub.fontMetrics
+        val subH = sfm.descent - sfm.ascent
+        val zoneTop = labelTop + (lfm.descent - lfm.ascent) + 2f * d
+        val zoneBottom = controlsTop - 2f * d
+        val maxW = cw - inner * 2f
+        val time = c.paint(TIME_WEIGHT, ((zoneBottom - zoneTop - subH) * 0.84f).coerceIn(18f * d, 76f * d), c.tones.ink, tabular = true)
+        time.textSize = WidgetCanvasUtils.computeFitTextSize(c.timeText, time, maxW * (if (cw > ch * 1.3f) 0.62f else 1f), time.textSize, 14f * d)
+        val tfm = time.fontMetrics
+        val timeH = (tfm.descent - tfm.ascent) * 0.90f
+        val blockTop = zoneTop + ((zoneBottom - zoneTop) - timeH - subH) / 2f
+        c.chrono.set(card.left + inner, blockTop, card.right - inner, blockTop + timeH)
+        if (c.staticDigits) {
+            canvas.drawText(c.timeText, card.left + inner - 1f * d, c.chrono.centerY() - (tfm.ascent + tfm.descent) / 2f, time)
+        }
+        val line = WidgetCanvasUtils.fitTextWithEllipsis(statusLine(c), sub, maxW)
+        canvas.drawText(line, card.left + inner, blockTop + timeH - sfm.ascent, sub)
+
+        // Wide cards also show today's count on the right of the time.
+        if (cw > ch * 1.3f) {
+            val today = c.paint(560, sub.textSize, c.tones.subInk, Paint.Align.RIGHT)
+            canvas.drawText(todayLine(c), card.right - inner, blockTop + timeH - sfm.ascent, today)
+        }
+
+        drawHalo(c, card.centerX(), card.centerY(), min(cw, ch) / 2f)
+        canvas.restore()
+        return time.textSize
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Circle — a round flask with the liquid level; ▶ and ⏭/↻ in the lower half.
+    // ------------------------------------------------------------------------------------------
+    private fun renderCircle(c: Ctx): Float {
+        val d = c.d
+        val canvas = c.canvas
+        val r = ((min(c.w, c.h) - 12f * d) / 2f).coerceAtLeast(22f * d)
+        val cx = c.w / 2f
+        val cy = c.h / 2f
+        val box = RectF(cx - r, cy - r, cx + r, cy + r)
+        c.touch.set(box)
+        canvas.save()
+        canvas.scale(c.pressScale, c.pressScale, cx, cy)
+        drawBody(c, box, r) { rect -> drawLiquid(c, rect, c.remaining) }
+
+        val innerW = r * 1.42f
+        val time = c.paint(TIME_WEIGHT, (r * 0.42f).coerceIn(11f * d, 34f * d), c.tones.ink, Paint.Align.CENTER, tabular = true)
+        time.textSize = WidgetCanvasUtils.computeFitTextSize(c.timeText, time, innerW, time.textSize, 8f * d)
+        val tfm = time.fontMetrics
+        val timeH = (tfm.descent - tfm.ascent) * 0.9f
+        val timeCy = cy - r * 0.10f
+        c.chrono.set(cx - innerW / 2f, timeCy - timeH / 2f, cx + innerW / 2f, timeCy + timeH / 2f)
+        if (c.staticDigits) {
+            canvas.drawText(c.timeText, cx, timeCy - (tfm.ascent + tfm.descent) / 2f, time)
+        }
+        if (r >= 30f * d) {
+            val label = c.paint(LABEL_WEIGHT, (r * 0.15f).coerceIn(7f * d, 12f * d), c.tones.subInk, Paint.Align.CENTER)
+            label.textSize = WidgetCanvasUtils.computeFitTextSize(c.phaseLabel, label, r * 1.25f, label.textSize, 6.5f * d)
+            val lfm = label.fontMetrics
+            canvas.drawText(c.phaseLabel, cx, timeCy - timeH / 2f - lfm.descent - 1f * d, label)
+        }
+        if (r >= 24f * d) {
+            val btnR = (r * 0.20f).coerceIn(8f * d, 17f * d)
+            val by = cy + r * 0.52f
+            val gap = (r * 0.10f).coerceIn(4f * d, 9f * d)
+            drawPlayButton(c, cx - gap / 2f - btnR, by, btnR)
+            drawSideButton(c, cx + gap / 2f + btnR, by, btnR)
+        }
+        drawHalo(c, cx, cy, r)
+        canvas.restore()
+        return time.textSize
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Pieces
+    // ------------------------------------------------------------------------------------------
+
+    /** Draws the widget body (solid container or glass) and lets [fill] paint the remaining block inside it. */
+    private inline fun drawBody(c: Ctx, rect: RectF, corner: Float, fill: (RectF) -> Unit) {
+        val canvas = c.canvas
+        if (c.surface.isTranslucent) {
+            WidgetCanvasUtils.drawRoundedSurface(canvas, rect, corner, c.surface, c.d, c.scratch)
+        }
+        c.clip.reset()
+        c.clip.addRoundRect(rect, corner, corner, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(c.clip)
+        val p = c.scratch.fillPaint
         p.shader = null
-        for (i in 0 until count) {
-            val frac = i.toFloat() / (count - 1).coerceAtLeast(1)
-            val deg = 125f + 290f * frac
-            val rad = Math.toRadians(deg.toDouble())
-            val dx = cx + (radius * cos(rad)).toFloat()
-            val dy = cy + (radius * sin(rad)).toFloat()
-            p.color = if (frac <= progress) {
-                ColorUtils.setAlphaComponent(accent, 190)
-            } else {
-                ColorUtils.setAlphaComponent(surface.secondaryText, 55)
-            }
-            canvas.drawCircle(dx, dy, dotR, p)
+        if (!c.surface.isTranslucent) {
+            p.color = c.tones.container
+            canvas.drawRect(rect, p)
+        }
+        fill(rect)
+        canvas.restore()
+    }
+
+    /** Liquid level for the remaining time; a soft wave on top while running. */
+    private fun drawLiquid(c: Ctx, r: RectF, remaining: Float) {
+        if (remaining <= 0.001f) return
+        val p = c.scratch.fillPaint
+        p.shader = null
+        p.color = c.tones.fill
+        val level = r.bottom - r.height() * remaining
+        if (remaining >= 0.999f) {
+            c.canvas.drawRect(r, p)
+            return
+        }
+        val path = c.wave
+        path.reset()
+        val amp = if (c.state.running) (r.height() * 0.022f).coerceIn(1.6f * c.d, 4f * c.d) else 0f
+        val wavelength = (r.width() * 0.5f).coerceAtLeast(30f * c.d)
+        path.moveTo(r.left, r.bottom)
+        path.lineTo(r.left, level)
+        var x = r.left
+        val step = 3f * c.d
+        while (x <= r.right + step) {
+            val y = level + amp * sin(((x - r.left) / wavelength) * 2.0 * PI).toFloat()
+            path.lineTo(x, y)
+            x += step
+        }
+        path.lineTo(r.right, r.bottom)
+        path.close()
+        c.canvas.drawPath(path, p)
+    }
+
+    /** Filled accent circle with ▶ (idle/paused) or ❚❚ (running). */
+    private fun drawPlayButton(c: Ctx, cx: Float, cy: Float, r: Float) {
+        val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+        WidgetCanvasUtils.drawInnerGlassPill(c.canvas, rect, r, c.tones.accent, c.surface, c.d, c.scratch)
+        drawGlyph(c, cx, cy, r * 1.0f, c.tones.onAccent, c.state.running)
+    }
+
+    /** Wide filled button with icon and label: Start / Pause / Resume. */
+    private fun drawPlayPill(c: Ctx, rect: RectF) {
+        val d = c.d
+        val h = rect.height()
+        WidgetCanvasUtils.drawInnerGlassPill(c.canvas, rect, h / 2f, c.tones.accent, c.surface, d, c.scratch)
+        val text = c.context.getString(
+            when {
+                c.state.running -> R.string.focus_action_pause
+                c.state.isInProgress -> R.string.focus_action_resume
+                else -> R.string.focus_action_start
+            },
+        )
+        val p = c.paint(LABEL_WEIGHT, (h * 0.36f).coerceIn(10f * d, 17f * d), c.tones.onAccent)
+        p.clearShadowLayer()
+        val glyph = (h * 0.46f).coerceAtMost(20f * d)
+        val maxText = rect.width() - glyph - h * 0.6f
+        val showText = maxText >= 26f * d
+        if (showText) p.textSize = WidgetCanvasUtils.computeFitTextSize(text, p, maxText, p.textSize, 8f * d)
+        val tw = if (showText) p.measureText(text) else 0f
+        val pairW = glyph + if (showText) 6f * d + tw else 0f
+        val left = rect.centerX() - pairW / 2f
+        drawGlyph(c, left + glyph / 2f, rect.centerY(), glyph, c.tones.onAccent, c.state.running)
+        if (showText) {
+            val fm = p.fontMetrics
+            c.canvas.drawText(text, left + glyph + 6f * d, rect.centerY() - (fm.ascent + fm.descent) / 2f, p)
         }
     }
 
-    private fun drawPlayPauseGlyph(
-        canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        sizePx: Float,
-        color: Int,
-        isRunning: Boolean,
-        d: Float,
-        scratch: WidgetCanvasUtils.RenderScratch,
-    ) {
-        if (isRunning) {
-            val fill = scratch.fillPaint
+    /** Reset (phase started) or skip ahead (untouched phase). */
+    private fun drawSideButton(c: Ctx, cx: Float, cy: Float, r: Float) {
+        val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+        WidgetCanvasUtils.drawInnerGlassPill(c.canvas, rect, r, c.tones.soft, c.surface, c.d, c.scratch)
+        WidgetCanvasUtils.drawVectorIcon(
+            canvas = c.canvas,
+            srcPath = if (c.state.isInProgress) WidgetCanvasUtils.PATH_RESET_ARROWS else WidgetCanvasUtils.PATH_SKIP_NEXT,
+            cx = cx,
+            cy = cy,
+            sizePx = (r * 1.12f).coerceAtMost(24f * c.d),
+            color = c.tones.ink,
+            scratch = c.scratch,
+        )
+    }
+
+    private fun dotsWidth(rounds: Int, dotR: Float): Float =
+        rounds * dotR * 2f + (rounds - 1).coerceAtLeast(0) * dotR * 1.4f
+
+    /** One dot per focus round: filled = done, ring = current round, faint = still to come. */
+    private fun drawDots(c: Ctx, left: Float, cy: Float, dotR: Float) {
+        val st = c.state
+        val fill = c.scratch.fillPaint
+        val stroke = c.scratch.strokePaint
+        fill.shader = null
+        stroke.shader = null
+        stroke.pathEffect = null
+        var x = left + dotR
+        for (i in 0 until st.rounds) {
+            when {
+                i < st.cyclePos -> {
+                    fill.color = c.tones.ink
+                    c.canvas.drawCircle(x, cy, dotR, fill)
+                }
+                i == st.cyclePos && st.phase == WidgetPrefs.FOCUS_PHASE_FOCUS -> {
+                    stroke.strokeWidth = (dotR * 0.5f).coerceAtLeast(1f * c.d)
+                    stroke.color = c.tones.ink
+                    c.canvas.drawCircle(x, cy, dotR - stroke.strokeWidth / 2f, stroke)
+                }
+                else -> {
+                    fill.color = ColorUtils.setAlphaComponent(c.tones.ink, 70)
+                    c.canvas.drawCircle(x, cy, dotR, fill)
+                }
+            }
+            x += dotR * 3.4f
+        }
+    }
+
+    private fun drawHalo(c: Ctx, cx: Float, cy: Float, radius: Float) {
+        if (c.haloProgress >= 1f) return
+        val alpha = ((1f - c.haloProgress) * 150).roundToInt().coerceIn(0, 255)
+        val maxR = min(min(cx, c.w - cx), min(cy, c.h - cy)) - 1.5f * c.d
+        WidgetCanvasUtils.drawDotHalo(
+            c.canvas, cx, cy, (radius + c.haloProgress * 3f * c.d).coerceAtMost(maxR),
+            c.tones.accent, alpha, c.d, scratch = c.scratch,
+        )
+    }
+
+    private fun drawGlyph(c: Ctx, cx: Float, cy: Float, size: Float, color: Int, running: Boolean) {
+        if (running) {
+            val fill = c.scratch.fillPaint
             fill.shader = null
             fill.color = color
-            val barW = (sizePx * 0.22f).coerceAtLeast(1.8f * d)
-            val barH = sizePx * 0.62f
-            val gap = barW * 0.52f
-            val left = RectF(cx - gap - barW, cy - barH / 2f, cx - gap, cy + barH / 2f)
-            val right = RectF(cx + gap, cy - barH / 2f, cx + gap + barW, cy + barH / 2f)
-            canvas.drawRoundRect(left, barW / 2f, barW / 2f, fill)
-            canvas.drawRoundRect(right, barW / 2f, barW / 2f, fill)
+            val barW = (size * 0.20f).coerceAtLeast(1.8f * c.d)
+            val barH = size * 0.58f
+            val gap = barW * 0.55f
+            c.canvas.drawRoundRect(cx - gap - barW, cy - barH / 2f, cx - gap, cy + barH / 2f, barW / 2f, barW / 2f, fill)
+            c.canvas.drawRoundRect(cx + gap, cy - barH / 2f, cx + gap + barW, cy + barH / 2f, barW / 2f, barW / 2f, fill)
         } else {
             WidgetCanvasUtils.drawVectorIcon(
-                canvas = canvas,
+                canvas = c.canvas,
                 srcPath = WidgetCanvasUtils.PATH_PLAY_ROUNDED,
-                cx = cx + sizePx * 0.04f,
+                cx = cx + size * 0.04f,
                 cy = cy,
-                sizePx = sizePx,
+                sizePx = size,
                 color = color,
-                scratch = scratch,
+                scratch = c.scratch,
             )
         }
     }
 
-    private fun resolveAccent(
-        state: FocusTimerController.FocusState,
-        themeStyle: WidgetThemeStyle,
-        surface: WidgetCanvasUtils.SurfaceColors,
-    ): Int {
-        if (themeStyle == WidgetThemeStyle.MONOCHROME) {
-            return if (surface.isDark) Color.rgb(242, 243, 246) else Color.rgb(24, 25, 29)
+    private fun statusLine(c: Ctx): String {
+        val st = c.state
+        return when {
+            st.running -> c.context.getString(
+                R.string.focus_ends_at,
+                DateFormat.getTimeFormat(c.context).format(Date(System.currentTimeMillis() + st.remainingMs)),
+            )
+            st.isInProgress -> c.context.getString(R.string.focus_paused)
+            else -> c.context.getString(R.string.focus_of_minutes, st.presetMinutes)
         }
-        surface.palette?.let { palette ->
-            return if (state.isBreakPhase) palette.secondary else palette.primary
+    }
+
+    private fun todayLine(c: Ctx): String {
+        val count = c.state.todayCount
+        if (count <= 0) return c.context.getString(R.string.focus_today_none)
+        val mins = (c.state.todayFocusMs / 60_000L).toInt()
+        return c.context.resources.getQuantityString(R.plurals.focus_today_count, count, count, mins)
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Colours
+    // ------------------------------------------------------------------------------------------
+
+    private fun resolveTones(phase: Int, style: WidgetThemeStyle, s: WidgetCanvasUtils.SurfaceColors): Tones {
+        val dark = if (s.isTranslucent) !s.textOnLight else s.isDark
+        val p = s.palette
+        if (s.isTranslucent) {
+            val accent = when {
+                p != null -> when (phase) {
+                    WidgetPrefs.FOCUS_PHASE_SHORT_BREAK -> p.tertiary
+                    WidgetPrefs.FOCUS_PHASE_LONG_BREAK -> p.secondary
+                    else -> p.primary
+                }
+                style == WidgetThemeStyle.MONOCHROME -> s.primaryText
+                else -> classicAccent(phase, dark)
+            }
+            val onAccent = if (ColorUtils.calculateLuminance(accent) > 0.5) Color.rgb(20, 20, 24) else Color.WHITE
+            return Tones(
+                container = Color.TRANSPARENT,
+                fill = ColorUtils.setAlphaComponent(accent, if (s.isLiquidGlass) 64 else 84),
+                ink = s.primaryText,
+                subInk = s.secondaryText,
+                accent = accent,
+                onAccent = onAccent,
+                soft = s.surfaceVariant,
+            )
         }
-        return if (state.isBreakPhase) Color.rgb(46, 158, 91) else Color.rgb(215, 25, 33)
+        if (p != null) {
+            val (container, accent, onContainer, onAccent) = when (phase) {
+                WidgetPrefs.FOCUS_PHASE_SHORT_BREAK -> listOf(p.tertiaryContainer, p.tertiary, p.onTertiaryContainer, p.onTertiary)
+                WidgetPrefs.FOCUS_PHASE_LONG_BREAK -> listOf(p.secondaryContainer, p.secondary, p.onSecondaryContainer, p.onSecondary)
+                else -> listOf(p.primaryContainer, p.primary, p.onPrimaryContainer, p.onPrimary)
+            }
+            return Tones(
+                container = ColorUtils.blendARGB(p.surfaceContainer, container, 0.45f),
+                fill = container,
+                ink = onContainer,
+                subInk = ColorUtils.setAlphaComponent(onContainer, 200),
+                accent = accent,
+                onAccent = onAccent,
+                soft = ColorUtils.setAlphaComponent(onContainer, 30),
+            )
+        }
+        if (style == WidgetThemeStyle.MONOCHROME) {
+            val base = s.surface
+            val ink = s.primaryText
+            return Tones(
+                container = base,
+                fill = ColorUtils.blendARGB(base, ink, if (dark) 0.14f else 0.09f),
+                ink = ink,
+                subInk = s.secondaryText,
+                accent = ink,
+                onAccent = if (dark) Color.rgb(20, 21, 24) else Color.WHITE,
+                soft = ColorUtils.setAlphaComponent(ink, 26),
+            )
+        }
+        // Classic: tomato for focus, green for short breaks, blue for the long break.
+        val set = when (phase) {
+            WidgetPrefs.FOCUS_PHASE_SHORT_BREAK -> if (dark) {
+                intArrayOf(0xFF102A1A.toInt(), 0xFF1D4A2E.toInt(), 0xFFC6F1D4.toInt(), 0xFF6FD69A.toInt(), 0xFF00391C.toInt())
+            } else {
+                intArrayOf(0xFFE6F6EA.toInt(), 0xFFC4EBD0.toInt(), 0xFF0B3D20.toInt(), 0xFF1E8C4E.toInt(), Color.WHITE)
+            }
+            WidgetPrefs.FOCUS_PHASE_LONG_BREAK -> if (dark) {
+                intArrayOf(0xFF141E38.toInt(), 0xFF22365F.toInt(), 0xFFD9E2FF.toInt(), 0xFF9DB8FF.toInt(), 0xFF0B2156.toInt())
+            } else {
+                intArrayOf(0xFFE8EEFF.toInt(), 0xFFCADAFF.toInt(), 0xFF0E2A66.toInt(), 0xFF2C5BD6.toInt(), Color.WHITE)
+            }
+            else -> if (dark) {
+                intArrayOf(0xFF33140F.toInt(), 0xFF5A231C.toInt(), 0xFFFFDAD4.toInt(), 0xFFFF8A7A.toInt(), 0xFF410803.toInt())
+            } else {
+                intArrayOf(0xFFFFEAE5.toInt(), 0xFFFFCDC3.toInt(), 0xFF5C1410.toInt(), 0xFFD93A2F.toInt(), Color.WHITE)
+            }
+        }
+        return Tones(
+            container = set[0],
+            fill = set[1],
+            ink = set[2],
+            subInk = ColorUtils.setAlphaComponent(set[2], 200),
+            accent = set[3],
+            onAccent = set[4],
+            soft = ColorUtils.setAlphaComponent(set[2], 28),
+        )
+    }
+
+    private fun classicAccent(phase: Int, dark: Boolean): Int = when (phase) {
+        WidgetPrefs.FOCUS_PHASE_SHORT_BREAK -> if (dark) Color.rgb(111, 214, 154) else Color.rgb(30, 140, 78)
+        WidgetPrefs.FOCUS_PHASE_LONG_BREAK -> if (dark) Color.rgb(157, 184, 255) else Color.rgb(44, 91, 214)
+        else -> if (dark) Color.rgb(255, 138, 122) else Color.rgb(217, 58, 47)
     }
 }

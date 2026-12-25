@@ -23,8 +23,8 @@ android {
         applicationId = "com.widgetshub.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "2.0.4"
+        versionCode = 25
+        versionName = "2.1.0"
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -68,6 +68,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+            all {
+                it.testLogging {
+                    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                    events("failed")
+                }
+            }
+        }
+    }
+
     lint {
         abortOnError = true
         checkReleaseBuilds = false
@@ -91,4 +104,6 @@ dependencies {
     implementation(libs.libsu.service)
     implementation(libs.chickenhook.restrictionbypass)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

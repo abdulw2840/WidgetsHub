@@ -233,9 +233,7 @@ object QuickTogglesController {
 
     private suspend fun writeSystemInt(context: Context, key: String, value: Int): Boolean {
         val rootManager = RootRingerManager.get(context)
-        val cachedRoot = rootManager.getCachedRootState()
-        val canTryRoot = WidgetPrefs.wasRootKnownGranted(context) || cachedRoot == true
-        if (canTryRoot && rootManager.setSystemIntSetting(key, value)) {
+        if (rootManager.isRootActive() && rootManager.setSystemIntSetting(key, value)) {
             return true
         }
         if (Settings.System.canWrite(context)) {
@@ -243,10 +241,9 @@ object QuickTogglesController {
                 Settings.System.putInt(context.contentResolver, key, value)
             }.getOrDefault(false)
         }
-        if (cachedRoot == null && !rootManager.isSessionRootDenied() && !WidgetPrefs.isTogglesWritePromptDismissed(context)) {
-            if (rootManager.setSystemIntSetting(key, value)) {
-                return true
-            }
+        // Not granted yet: try root on its own (picks up a fresh grant without any button).
+        if (rootManager.shouldAttemptRoot() && rootManager.setSystemIntSetting(key, value)) {
+            return true
         }
         return false
     }

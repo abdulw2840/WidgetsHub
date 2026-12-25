@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import com.widgetshub.app.R
-import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.widgets.WidgetCanvasUtils
 import com.widgetshub.app.widgets.WidgetSizeUtils
 import com.widgetshub.app.widgets.WidgetThemeStyle
@@ -38,6 +37,7 @@ object WeatherPillRenderer {
         refreshSweep: Float = 0f,
         pressScale: Float = 1f,
         maxDimPx: Int = 960,
+        data: WeatherData? = null,
     ): Bitmap = renderWithBounds(
         context = context,
         themeStyle = themeStyle,
@@ -49,6 +49,7 @@ object WeatherPillRenderer {
         refreshSweep = refreshSweep,
         pressScale = pressScale,
         maxDimPx = maxDimPx,
+        data = data,
     ).bitmap
 
     fun renderWithBounds(
@@ -62,6 +63,7 @@ object WeatherPillRenderer {
         refreshSweep: Float = 0f,
         pressScale: Float = 1f,
         maxDimPx: Int = 960,
+        data: WeatherData? = null,
     ): RenderedWeather {
         val bounds = WidgetSizeUtils.computeCanvasBounds(
             context = context,
@@ -99,16 +101,15 @@ object WeatherPillRenderer {
 
         WidgetCanvasUtils.drawRoundedSurface(canvas, pillRect, pillH / 2f, surface, d, scratch)
 
-        val city = WidgetPrefs.getWeatherCity(context)
-        val hasCity = city.isNotEmpty()
-        val tempText = if (hasCity) WidgetPrefs.getCachedTemp(context).ifEmpty { "--°" } else "--°"
-        val wmoCode = WidgetPrefs.getCachedCode(context)
-        val isDay = WidgetPrefs.getCachedIsDay(context)
+        val wd = data ?: WeatherData.fromPrefs(context)
+        val hasCity = wd.hasCity
+        val tempText = if (hasCity) wd.temp.ifEmpty { "--°" } else "--°"
+        val wmoCode = wd.code
+        val isDay = wd.isDay
         val conditionText = when {
             isRefreshing -> context.getString(R.string.weather_widget_updating)
             !hasCity -> context.getString(R.string.weather_widget_tap_to_set)
-            else -> WidgetPrefs.getCachedCondition(context)
-                .ifBlank { WeatherFormatter.wmoToConditionLabel(wmoCode, isDay) }
+            else -> wd.condition
         }
 
         val iconSize = pillH * 0.44f

@@ -20,6 +20,9 @@ jobs:
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Keep downloaded dependencies between runs on every branch (Maven Central rate-limits big jars).
+          cache-read-only: false
 
       - name: Write signing keystore if configured
         run: |
@@ -34,7 +37,21 @@ jobs:
       - name: Run Tests, Lint & Build Debug/Release APKs
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+          # One retry for flaky dependency downloads (HTTP 429 from Maven Central).
+          ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease || \
+            (sleep 30 && ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease)
+
+      # Widgets and app screens rendered by the Robolectric tests, to review the design without a phone.
+      - name: Upload rendered screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: WidgetsHub-screenshots
+          path: |
+            app/build/screenshots/*
+            app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7

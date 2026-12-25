@@ -195,11 +195,9 @@ object RingerModeController {
         val rootManager = RootRingerManager.get(context)
         val nm = context.getSystemService(NotificationManager::class.java)
         val hasDndPolicy = nm?.isNotificationPolicyAccessGranted == true
-        val cachedRoot = rootManager.getCachedRootState()
-
-        val shouldTryRoot = WidgetPrefs.wasRootKnownGranted(context) ||
-            cachedRoot == true ||
-            (cachedRoot == null && !rootManager.isSessionRootDenied() && targetMode == AudioManager.RINGER_MODE_SILENT && !hasDndPolicy)
+        // Root is used automatically once granted; without it, only Silent (no DND access) needs a probe.
+        val shouldTryRoot = rootManager.isRootActive() ||
+            (targetMode == AudioManager.RINGER_MODE_SILENT && !hasDndPolicy && rootManager.shouldAttemptRoot())
 
         if (shouldTryRoot) {
             val applied = rootManager.setRingerModeInternal(targetMode)

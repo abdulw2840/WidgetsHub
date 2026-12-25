@@ -99,9 +99,129 @@ object WidgetCanvasUtils {
         "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z",
     )
 
+    val PATH_SKIP_NEXT: Path = parseEvenOdd(
+        "M6.5,17.1V6.9c0,-0.8 0.9,-1.28 1.56,-0.83l7.2,5.1c0.56,0.4 0.56,1.24 0,1.64l-7.2,5.1C7.4,18.38 6.5,17.9 6.5,17.1zM16.5,6h1c0.55,0 1,0.45 1,1v10c0,0.55 -0.45,1 -1,1h-1c-0.55,0 -1,-0.45 -1,-1V7C15.5,6.45 15.95,6 16.5,6z",
+    )
+
+    val PATH_BATTERY: Path = parseEvenOdd(
+        "M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z",
+    )
+
     val PATH_THERMOSTAT: Path = parseEvenOdd(
         "M15,13V5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v8c-1.21,0.91 -2,2.37 -2,4c0,2.76 2.24,5 5,5s5,-2.24 5,-5C17,15.37 16.21,13.91 15,13zM12,4c0.55,0 1,0.45 1,1v4h-2V5C11,4.45 11.45,4 12,4z",
     )
+
+    @Volatile
+    private var flexTypeface: Typeface? = null
+
+    /** Google Sans Flex (bundled variable font) for Material 3 Expressive widget typography. */
+    fun flex(context: Context): Typeface {
+        flexTypeface?.let { return it }
+        val loaded = runCatching {
+            androidx.core.content.res.ResourcesCompat.getFont(
+                context.applicationContext,
+                com.widgetshub.app.R.font.googlesansflex_variable,
+            )
+        }.getOrNull() ?: SANS_MEDIUM_BOLD
+        flexTypeface = loaded
+        return loaded
+    }
+
+    /** Variable-font axes: weight plus fully rounded terminals (ignored where unsupported). */
+    fun flexAxes(weight: Int): String = "'wght' $weight, 'ROND' 100"
+
+    /**
+     * Material 3 Expressive circular progress: flat track with a gap after the active arc,
+     * and an optional wavy active indicator (used while something is running).
+     */
+    fun drawExpressiveRing(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        fraction: Float,
+        activeColor: Int,
+        trackColor: Int,
+        strokeWidth: Float,
+        wavy: Boolean,
+        density: Float,
+        scratch: RenderScratch = scratch(),
+        startDeg: Float = -90f,
+    ) {
+        val f = fraction.coerceIn(0f, 1f)
+        val p = scratch.strokePaint
+        p.shader = null
+        p.pathEffect = null
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = strokeWidth
+        val arc = scratch.rectB.apply { set(cx - radius, cy - radius, cx + radius, cy + radius) }
+        val activeSweep = 360f * f
+        val gapDeg = Math.toDegrees(((strokeWidth + 3f * density) / radius).toDouble()).toFloat()
+
+        if (f < 0.999f) {
+            val hasActive = f > 0.004f
+            val trackStart = startDeg + activeSweep + if (hasActive) gapDeg else 0f
+            val trackSweep = 360f - activeSweep - if (hasActive) gapDeg * 2f else 0f
+            if (trackSweep > 1f) {
+                p.color = trackColor
+                canvas.drawArc(arc, trackStart, trackSweep, false, p)
+            }
+        }
+        if (f <= 0.004f) return
+        p.color = activeColor
+        if (!wavy || radius < 14f * density || activeSweep < 12f) {
+            canvas.drawArc(arc, startDeg, activeSweep, false, p)
+            return
+        }
+        val amp = (strokeWidth * 0.42f).coerceIn(1.1f * density, 2.6f * density)
+        val wavelength = (radius * 0.42f).coerceIn(11f * density, 20f * density)
+        val totalLen = (radius * Math.toRadians(activeSweep.toDouble())).toFloat()
+        val steps = (activeSweep / 1.6f).toInt().coerceIn(24, 240)
+        val path = scratch.workPath
+        path.reset()
+        for (i in 0..steps) {
+            val t = i.toFloat() / steps
+            val deg = startDeg + activeSweep * t
+            val len = totalLen * t
+            val taper = min(1f, min(len, totalLen - len) / (wavelength * 0.5f)).coerceAtLeast(0f)
+            val rr = radius + amp * taper * sin(2.0 * Math.PI * len / wavelength).toFloat()
+            val rad = Math.toRadians(deg.toDouble())
+            val x = cx + rr * cos(rad).toFloat()
+            val y = cy + rr * sin(rad).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        canvas.drawPath(path, p)
+    }
+
+    /** Donut gauge: full track ring with the active arc on top (no seam at any value). */
+    fun drawDonut(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        stroke: Float,
+        fraction: Float,
+        activeColor: Int,
+        trackColor: Int,
+        scratch: RenderScratch = scratch(),
+    ) {
+        val p = scratch.strokePaint
+        p.shader = null
+        p.pathEffect = null
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = stroke
+        p.color = trackColor
+        canvas.drawCircle(cx, cy, radius, p)
+        val f = fraction.coerceIn(0f, 1f)
+        if (f <= 0.005f) return
+        p.color = activeColor
+        if (f >= 0.995f) {
+            canvas.drawCircle(cx, cy, radius, p)
+            return
+        }
+        val arc = scratch.rectB.apply { set(cx - radius, cy - radius, cx + radius, cy + radius) }
+        canvas.drawArc(arc, -90f, 360f * f, false, p)
+    }
 
     private fun parseEvenOdd(data: String): Path {
         return PathParser.createPathFromPathData(data).apply {

@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import com.google.android.material.color.DynamicColors
 import com.widgetshub.app.prefs.WidgetPrefs
 import com.widgetshub.app.sync.WidgetSyncJobService
 import com.widgetshub.app.widgets.WidgetRenderExecutor
@@ -178,6 +179,8 @@ class WidgetsHubApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Material You colours for the app screens and settings sheets (Android 12+).
+        DynamicColors.applyToActivitiesIfAvailable(this)
         val filter = IntentFilter().apply {
             addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
             addAction(Intent.ACTION_CONFIGURATION_CHANGED)
@@ -218,6 +221,9 @@ class WidgetsHubApp : Application() {
         BaseVitalsWidgetProvider.syncLiveSchedule(this)
         refreshAllVisualWidgets()
         startVitalsTickerIfNeeded()
+        WidgetRenderExecutor.launchRender {
+            com.widgetshub.app.ui.WidgetPreviewPublisher.publishIfNeeded(applicationContext)
+        }
     }
 
     companion object {

@@ -22,13 +22,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Zero-drain Pomodoro / Deep-Work Focus Timer controller.
- * Combines wall-clock SystemClock.elapsedRealtime state + AlarmManager completion window
- * + smooth Canvas orbital ripple transitions off the Main thread.
+ * Zero-drain Pomodoro controller: Focus → short break → … → long break every N rounds.
+ * The countdown text is a live Chronometer; the ring is redrawn once a minute by a
+ * non-wakeup alarm, and the phase ends with a single inexact wakeup alarm.
  */
 object FocusTimerController {
 
-    private val presetsMin = intArrayOf(25, 15, 5)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var animJob: Job? = null
 
@@ -37,34 +36,44 @@ object FocusTimerController {
         val endElapsedMs: Long,
         val remainingMs: Long,
         val totalMs: Long,
-        val isBreakPhase: Boolean,
-        val completedSessions: Int,
+        val phase: Int,
+        val cyclePos: Int,
+        val rounds: Int,
+        val todayCount: Int,
+        val todayFocusMs: Long,
         val presetMinutes: Int,
-    )
+    ) {
+        val isBreakPhase: Boolean get() = phase != WidgetPrefs.FOCUS_PHASE_FOCUS
+        val completedSessions: Int get() = todayCount
+
+        /** True when the phase has started (running or paused part-way). */
+        val isInProgress: Boolean get() = running || remainingMs < totalMs - 1_000L
+    }
 
     internal fun isRemainingElapsedValid(leftMs: Long, totalMs: Long): Boolean =
         leftMs > 0L && leftMs <= totalMs + 5_000L
 
     fun readState(context: Context): FocusState {
         val app = context.applicationContext
-        val preset = WidgetPrefs.getFocusPresetMinutes(app)
-        val totalMs = preset * 60_000L
+        val phase = WidgetPrefs.getFocusPhase(app)
+        val minutes = WidgetPrefs.getFocusPhaseMinutes(app, phase)
+        val totalMs = minutes * 60_000L
+        val rounds = WidgetPrefs.getFocusRounds(app)
+        val cyclePos = WidgetPrefs.getFocusCyclePos(app).coerceAtMost(rounds)
         var running = WidgetPrefs.isFocusRunning(app)
         var endElapsed = WidgetPrefs.getFocusEndElapsedMs(app)
-        var remaining = WidgetPrefs.getFocusRemainingMs(app).coerceAtLeast(0L)
-        var isBreak = WidgetPrefs.isFocusBreakPhase(app)
-        val completed = WidgetPrefs.getFocusCompletedSessions(app)
+        val stored = WidgetPrefs.getFocusRemainingMs(app)
+        var remaining = if (stored in 1..totalMs) stored else totalMs
 
         if (running) {
-            val now = SystemClock.elapsedRealtime()
-            val left = endElapsed - now
+            val left = endElapsed - SystemClock.elapsedRealtime()
             // Guard against reboot resetting elapsedRealtime below the persisted endElapsedMs.
             if (!isRemainingElapsedValid(left, totalMs)) {
                 running = false
                 endElapsed = 0L
                 remaining = totalMs
-                cancelCompletionAlarm(app)
-                WidgetPrefs.saveFocusState(app, false, 0L, totalMs, isBreak, completed)
+                cancelAlarms(app)
+                WidgetPrefs.saveFocusState(app, false, 0L, totalMs, phase, cyclePos)
             } else {
                 remaining = left
             }
@@ -74,9 +83,12 @@ object FocusTimerController {
             endElapsedMs = endElapsed,
             remainingMs = remaining,
             totalMs = totalMs,
-            isBreakPhase = isBreak,
-            completedSessions = completed,
-            presetMinutes = preset,
+            phase = phase,
+            cyclePos = cyclePos,
+            rounds = rounds,
+            todayCount = WidgetPrefs.getFocusTodayCount(app),
+            todayFocusMs = WidgetPrefs.getFocusTodayMs(app),
+            presetMinutes = minutes,
         )
     }
 
@@ -85,6 +97,12 @@ object FocusTimerController {
         val mins = totalSec / 60L
         val secs = totalSec % 60L
         return String.format(Locale.US, "%02d:%02d", mins, secs)
+    }
+
+    fun phaseLabelRes(phase: Int): Int = when (phase) {
+        WidgetPrefs.FOCUS_PHASE_SHORT_BREAK -> R.string.focus_phase_short
+        WidgetPrefs.FOCUS_PHASE_LONG_BREAK -> R.string.focus_phase_long
+        else -> R.string.focus_phase_focus
     }
 
     fun togglePlayPause(
@@ -99,22 +117,19 @@ object FocusTimerController {
         val isNowRunning: Boolean
         if (st.running) {
             val left = (st.endElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(1_000L)
-            cancelCompletionAlarm(app)
-            WidgetPrefs.saveFocusState(app, false, 0L, left, st.isBreakPhase, st.completedSessions)
+            cancelAlarms(app)
+            WidgetPrefs.saveFocusState(app, false, 0L, left, st.phase, st.cyclePos)
             isNowRunning = false
         } else {
-            val left = st.remainingMs.takeIf { it >= 1_000L } ?: st.totalMs
-            val endAt = SystemClock.elapsedRealtime() + left
-            WidgetPrefs.saveFocusState(app, true, endAt, left, st.isBreakPhase, st.completedSessions)
-            scheduleCompletionAlarm(app, endAt)
+            startPhase(app, st.phase, st.cyclePos, st.remainingMs.takeIf { it >= 1_000L } ?: st.totalMs)
             isNowRunning = true
         }
-
-        // Avoid scaling the Canvas card behind the stationary XML Chronometer overlay while running.
+        // Avoid scaling the card behind the stationary Chronometer overlay while running.
         animateRipple(app, scaleCard = !isNowRunning, targetWidgetId = targetWidgetId, onFinished = onFinished)
     }
 
-    fun resetOrCyclePreset(
+    /** Resets a started phase; on an untouched phase it skips ahead to the next one. */
+    fun resetOrSkip(
         context: Context,
         targetWidgetId: Int? = null,
         onFinished: (() -> Unit)? = null,
@@ -122,18 +137,23 @@ object FocusTimerController {
         val app = context.applicationContext
         val st = readState(app)
         WidgetHaptics.tap(app, strong = false)
-        cancelCompletionAlarm(app)
+        cancelAlarms(app)
 
-        if (st.running || st.remainingMs < st.totalMs - 1000L) {
-            // Reset current session cleanly
-            WidgetPrefs.saveFocusState(app, false, 0L, st.totalMs, st.isBreakPhase, st.completedSessions)
+        if (st.isInProgress) {
+            WidgetPrefs.saveFocusState(app, false, 0L, st.totalMs, st.phase, st.cyclePos)
         } else {
-            // Already idle & full: cycle 25m -> 15m -> 5m Break
-            val curIdx = presetsMin.indexOfFirst { it == st.presetMinutes }
-            val nextMin = presetsMin[(curIdx + 1) % presetsMin.size]
-            val nextBreak = nextMin == 5
-            WidgetPrefs.setFocusPresetMinutes(app, nextMin)
-            WidgetPrefs.saveFocusState(app, false, 0L, nextMin * 60_000L, nextBreak, st.completedSessions)
+            val (nextPhase, nextPos) = when (st.phase) {
+                WidgetPrefs.FOCUS_PHASE_FOCUS ->
+                    if (st.cyclePos + 1 >= st.rounds) {
+                        WidgetPrefs.FOCUS_PHASE_LONG_BREAK to st.cyclePos
+                    } else {
+                        WidgetPrefs.FOCUS_PHASE_SHORT_BREAK to st.cyclePos
+                    }
+                WidgetPrefs.FOCUS_PHASE_LONG_BREAK -> WidgetPrefs.FOCUS_PHASE_FOCUS to 0
+                else -> WidgetPrefs.FOCUS_PHASE_FOCUS to st.cyclePos
+            }
+            val nextMs = WidgetPrefs.getFocusPhaseMinutes(app, nextPhase) * 60_000L
+            WidgetPrefs.saveFocusState(app, false, 0L, nextMs, nextPhase, nextPos)
         }
         animateRipple(app, scaleCard = true, targetWidgetId = targetWidgetId, onFinished = onFinished)
     }
@@ -147,27 +167,74 @@ object FocusTimerController {
             return
         }
 
-        val wasBreak = WidgetPrefs.isFocusBreakPhase(app)
-        val completed = WidgetPrefs.getFocusCompletedSessions(app) + if (wasBreak) 0 else 1
-        val nextBreak = !wasBreak
-        val nextMinutes = if (nextBreak) 5 else 25
-        WidgetPrefs.setFocusPresetMinutes(app, nextMinutes)
-        WidgetPrefs.saveFocusState(
-            app,
-            running = false,
-            endElapsedMs = 0L,
-            remainingMs = nextMinutes * 60_000L,
-            isBreakPhase = nextBreak,
-            completedSessions = completed,
-        )
-        WidgetHaptics.complete(app)
-        Toast.makeText(
-            app,
-            app.getString(if (wasBreak) R.string.focus_break_done else R.string.focus_session_done),
-            Toast.LENGTH_SHORT,
-        ).show()
+        val phase = WidgetPrefs.getFocusPhase(app)
+        val rounds = WidgetPrefs.getFocusRounds(app)
+        val cyclePos = WidgetPrefs.getFocusCyclePos(app)
+        val nextPhase: Int
+        val nextPos: Int
+        val message: String
+        when (phase) {
+            WidgetPrefs.FOCUS_PHASE_FOCUS -> {
+                WidgetPrefs.addFocusToday(app, WidgetPrefs.getFocusLengthMin(app) * 60_000L)
+                nextPos = (cyclePos + 1).coerceAtMost(rounds)
+                if (nextPos >= rounds) {
+                    nextPhase = WidgetPrefs.FOCUS_PHASE_LONG_BREAK
+                    message = app.getString(R.string.focus_done_long, WidgetPrefs.getFocusLongBreakMin(app))
+                } else {
+                    nextPhase = WidgetPrefs.FOCUS_PHASE_SHORT_BREAK
+                    message = app.getString(R.string.focus_done_short, WidgetPrefs.getFocusShortBreakMin(app))
+                }
+            }
+            WidgetPrefs.FOCUS_PHASE_LONG_BREAK -> {
+                nextPhase = WidgetPrefs.FOCUS_PHASE_FOCUS
+                nextPos = 0
+                message = app.getString(R.string.focus_break_over)
+            }
+            else -> {
+                nextPhase = WidgetPrefs.FOCUS_PHASE_FOCUS
+                nextPos = cyclePos
+                message = app.getString(R.string.focus_break_over)
+            }
+        }
 
+        val nextMs = WidgetPrefs.getFocusPhaseMinutes(app, nextPhase) * 60_000L
+        cancelAlarms(app)
+        if (WidgetPrefs.isFocusAutoStart(app)) {
+            startPhase(app, nextPhase, nextPos, nextMs)
+        } else {
+            WidgetPrefs.saveFocusState(app, false, 0L, nextMs, nextPhase, nextPos)
+        }
+        WidgetHaptics.complete(app)
+        Toast.makeText(app, message, Toast.LENGTH_LONG).show()
         animateRipple(app, scaleCard = true, targetWidgetId = null, onFinished = onFinished)
+    }
+
+    /** Called once a minute (non-wakeup) while running so the ring keeps up with the countdown. */
+    fun handleTick(context: Context) {
+        val app = context.applicationContext
+        val st = readState(app)
+        if (!st.running) return
+        WidgetRenderExecutor.launchRender {
+            BaseFocusTimerWidgetProvider.updateAllActive(app)
+        }
+        scheduleTick(app, st.endElapsedMs)
+    }
+
+    /** Applies new durations from settings; an untouched or paused phase restarts at the new length. */
+    fun onPlanChanged(context: Context) {
+        val app = context.applicationContext
+        if (WidgetPrefs.isFocusRunning(app)) return
+        val phase = WidgetPrefs.getFocusPhase(app)
+        val cyclePos = WidgetPrefs.getFocusCyclePos(app).coerceAtMost(WidgetPrefs.getFocusRounds(app))
+        val totalMs = WidgetPrefs.getFocusPhaseMinutes(app, phase) * 60_000L
+        WidgetPrefs.saveFocusState(app, false, 0L, totalMs, phase, cyclePos)
+    }
+
+    private fun startPhase(app: Context, phase: Int, cyclePos: Int, durationMs: Long) {
+        val endAt = SystemClock.elapsedRealtime() + durationMs
+        WidgetPrefs.saveFocusState(app, true, endAt, durationMs, phase, cyclePos)
+        scheduleCompletionAlarm(app, endAt)
+        scheduleTick(app, endAt)
     }
 
     private fun animateRipple(
@@ -180,11 +247,11 @@ object FocusTimerController {
         animJob = scope.launch {
             try {
                 WidgetAnimators.animateTimeline(
-                    durationMs = 280L,
+                    durationMs = 300L,
                     frameIntervalMs = 44L,
                     interpolator = WidgetAnimators.EMPHASIZED_DECEL,
                 ) { rawT, _ ->
-                    val pulse = if (scaleCard) 1f - sin(rawT * PI).toFloat() * 0.028f else 1f
+                    val pulse = if (scaleCard) 1f - sin(rawT * PI).toFloat() * 0.03f else 1f
                     WidgetRenderExecutor.runRender {
                         BaseFocusTimerWidgetProvider.updateAllActive(
                             context = context,
@@ -204,30 +271,49 @@ object FocusTimerController {
 
     fun scheduleCompletionAlarm(context: Context, triggerAtElapsedMs: Long) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
-        val pi = completionPendingIntent(context)
         runCatching {
             am.setWindow(
                 AlarmManager.ELAPSED_REALTIME_WAKEUP,
                 triggerAtElapsedMs,
                 4_000L,
-                pi,
+                actionPendingIntent(context, BaseFocusTimerWidgetProvider.ACTION_FOCUS_COMPLETE, 4100),
             )
         }
     }
 
-    fun cancelCompletionAlarm(context: Context) {
+    private fun scheduleTick(context: Context, endAtElapsedMs: Long) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
-        runCatching { am.cancel(completionPendingIntent(context)) }
+        val next = SystemClock.elapsedRealtime() + TICK_MS
+        if (next >= endAtElapsedMs - 2_000L) return
+        runCatching {
+            // Non-wakeup: costs nothing while the screen is off and catches up when it turns on.
+            am.setWindow(
+                AlarmManager.ELAPSED_REALTIME,
+                next,
+                5_000L,
+                actionPendingIntent(context, BaseFocusTimerWidgetProvider.ACTION_FOCUS_TICK, 4101),
+            )
+        }
     }
 
-    private fun completionPendingIntent(context: Context): PendingIntent {
+    fun cancelCompletionAlarm(context: Context) = cancelAlarms(context)
+
+    private fun cancelAlarms(context: Context) {
+        val am = context.getSystemService(AlarmManager::class.java) ?: return
+        runCatching {
+            am.cancel(actionPendingIntent(context, BaseFocusTimerWidgetProvider.ACTION_FOCUS_COMPLETE, 4100))
+            am.cancel(actionPendingIntent(context, BaseFocusTimerWidgetProvider.ACTION_FOCUS_TICK, 4101))
+        }
+    }
+
+    private fun actionPendingIntent(context: Context, action: String, requestCode: Int): PendingIntent {
         return PendingIntent.getBroadcast(
             context,
-            4100,
-            Intent(context, FocusTimerActionReceiver::class.java).apply {
-                action = BaseFocusTimerWidgetProvider.ACTION_FOCUS_COMPLETE
-            },
+            requestCode,
+            Intent(context, FocusTimerActionReceiver::class.java).apply { this.action = action },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
+
+    private const val TICK_MS = 60_000L
 }

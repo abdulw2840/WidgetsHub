@@ -12,35 +12,30 @@
     <string name="ringer_mode_silent">Silent</string>
     <string name="ringer_mode_vibrate">Vibrate</string>
     <string name="ringer_mode_sound">Sound</string>
+    <string name="ringer_root_unavailable">Silent needs Do Not Disturb access, or root</string>
 
-    <string name="ringer_config_title">Ringer Mode Widget</string>
+    <string name="ringer_config_title">Ringer mode</string>
     <string name="ringer_config_theme">Appearance</string>
     <string name="theme_short_auto">Auto</string>
     <string name="ringer_theme_light">Light</string>
     <string name="ringer_theme_dark">Dark</string>
     <string name="ringer_config_haptics">Haptic feedback on tap</string>
-    <string name="ringer_config_root_status">Silent mode backend: %1$s</string>
-    <string name="ringer_root_granted">Root (Silent without DND)</string>
-    <string name="ringer_dnd_granted_status">DND Policy Access (non-root)</string>
-    <string name="ringer_root_unavailable">Needs DND Policy Access or Root</string>
-    <string name="ringer_grant_dnd">Open DND policy access</string>
+    <string name="ringer_grant_dnd">Allow Do Not Disturb access</string>
 
     <!-- Permission Prompt Strings -->
     <string name="perm_ringer_title">Allow Silent Mode Access</string>
-    <string name="perm_ringer_body">Android requires Do Not Disturb policy access to switch to Silent mode without root (or grant Root in KernelSU/Magisk to enter Silent without turning on DND).</string>
+    <string name="perm_ringer_body">To switch to Silent without root, Android needs Do Not Disturb access for WidgetsHub.</string>
     <string name="perm_ringer_allow_dnd">Allow DND Policy Access</string>
-    <string name="perm_try_root">Grant / Verify Root</string>
-    <string name="perm_root_denied">Root not granted or unavailable</string>
     <string name="perm_settings_unavailable">Unable to open system settings screen</string>
 
     <string name="perm_boost_title">Boost &amp; Junk Clean Access</string>
-    <string name="perm_boost_body">With Root, this widget trims all app caches, clears junk, kills background tasks, and drops VM caches in 1 tap.\n\nWithout Root, grant Usage Access for smarter background trimming, or use Android Storage Cleaner.</string>
+    <string name="perm_boost_body">Allow Usage access so Boost &amp; Clean can find background apps to close. You can also open the system storage cleaner.</string>
     <string name="perm_boost_grant_usage">Grant Usage Access</string>
     <string name="perm_boost_storage_cleaner">Open Storage Cleaner</string>
     <string name="perm_boost_basic_only">Use basic RAM trim only</string>
 
     <string name="perm_toggles_title">Allow System Toggle Access</string>
-    <string name="perm_toggles_body">Flashlight works automatically without permissions.\n\nTo toggle Auto-Rotate and 30m Caffeine without Root, allow Modify System Settings (or grant Root in KernelSU/Magisk).</string>
+    <string name="perm_toggles_body">The torch works right away. Auto-rotate and Caffeine need permission to modify system settings.</string>
     <string name="perm_toggles_grant_write">Allow Modify System Settings</string>
 
     <!-- Boost & Clean Widgets -->
@@ -50,7 +45,7 @@
     <string name="boost_monochrome_widget_description">Monochrome memory and junk cleaner widget</string>
     <string name="boost_material_you_widget_label">Boost &amp; Clean (Material You)</string>
     <string name="boost_material_you_widget_description">Material You dynamic memory and junk cleaner widget</string>
-    <string name="boost_config_title">Boost &amp; Clean Settings</string>
+    <string name="boost_config_title">Boost &amp; Clean</string>
     <string name="boost_cleaning">Cleaning…</string>
     <string name="boost_freed_label">Freed %1$s</string>
     <string name="boost_trimmed_apps">Trimmed %1$d apps</string>
@@ -59,11 +54,11 @@
     <string name="boost_card_header">Memory &amp; Cache</string>
     <string name="boost_action_label">Boost &amp; Clean</string>
     <string name="boost_config_shape">Shape</string>
-    <string name="boost_shape_auto">Auto (Pill / Card)</string>
+    <string name="boost_shape_auto">Pill / Card</string>
     <string name="boost_shape_circle">Circle</string>
-    <string name="boost_status_root">Mode: Root Deep Clean (pm trim-caches + /cache + drop_caches)</string>
-    <string name="boost_status_usage">Mode: Non-Root Usage Access + RAM Trim</string>
-    <string name="boost_status_standard">Mode: Non-Root Basic RAM Trim (grant Usage Access or Root for deeper clean)</string>
+    <string name="boost_status_root">Deep clean with root: app caches across the system, background apps and kernel caches.</string>
+    <string name="boost_status_usage">Standard clean: closes background apps (Usage access) and clears WidgetsHub\'s own cache.</string>
+    <string name="boost_status_standard">Basic clean: frees memory and WidgetsHub\'s own cache. Allow Usage access for more, or grant root for a deep clean.</string>
 
     <!-- Dynamic Weather Pill & Square Forecast Widgets -->
     <string name="weather_widget_label">Weather</string>
@@ -73,7 +68,7 @@
     <string name="weather_material_you_widget_label">Weather (Material You)</string>
     <string name="weather_material_you_widget_description">Material You dynamic weather pill with tap-to-refresh</string>
     <string name="weather_square_widget_label">Weather forecast</string>
-    <string name="weather_square_widget_description">Square weather card with location, condition, and multi-day forecast</string>
+    <string name="weather_square_widget_description">Now, the next hours and 4 days ahead with temperature range bars</string>
     <string name="weather_square_monochrome_widget_label">Weather forecast (Monochrome)</string>
     <string name="weather_square_monochrome_widget_description">Monochrome square weather card with forecast and tap-to-refresh</string>
     <string name="weather_square_material_you_widget_label">Weather forecast (Material You)</string>
@@ -84,26 +79,26 @@
     <string name="weather_widget_updated">Weather updated</string>
     <string name="weather_widget_refresh_failed">Unable to refresh weather</string>
 
-    <string name="weather_config_title">Weather Settings</string>
-    <string name="weather_city_hint">City name (e.g. London, Tokyo)</string>
+    <string name="weather_config_title">Weather</string>
+    <string name="weather_city_hint">City</string>
     <string name="weather_unit_label">Temperature unit</string>
-    <string name="weather_unit_celsius">Celsius (°C)</string>
-    <string name="weather_unit_fahrenheit">Fahrenheit (°F)</string>
+    <string name="weather_unit_celsius">°C</string>
+    <string name="weather_unit_fahrenheit">°F</string>
     <string name="weather_interval_label">Auto-refresh</string>
-    <string name="weather_interval_manual">Manual only</string>
-    <string name="weather_interval_30">Every 30 min</string>
-    <string name="weather_interval_60">Every 1 hour</string>
-    <string name="weather_interval_180">Every 3 hours</string>
+    <string name="weather_interval_manual">Manual</string>
+    <string name="weather_interval_30">30 min</string>
+    <string name="weather_interval_60">1 hour</string>
+    <string name="weather_interval_180">3 hours</string>
     <string name="weather_refresh_now">Refresh now</string>
 
     <!-- Digital Clock Widget -->
     <string name="clock_widget_label">Digital Clock</string>
     <string name="clock_widget_description">Adaptive digital clock &amp; date widget with JetBrains Mono &amp; designer fonts</string>
-    <string name="clock_config_title">Digital Clock Settings</string>
+    <string name="clock_config_title">Digital Clock</string>
     <string name="clock_config_font">Font style</string>
     <string name="clock_font_summary">%1$s  •  %2$s</string>
     <string name="clock_config_show_date">Show date</string>
-    <string name="mclk_config_title">Analog Clock (Material You)</string>
+    <string name="mclk_config_title">Analog Clock</string>
     <string name="mclk_opt_square">Square card shape</string>
     <string name="mclk_opt_ampm">Show AM / PM</string>
     <string name="mclk_opt_day">Show day of week</string>
@@ -118,16 +113,16 @@
     <string name="vitals_monochrome_widget_description">Monochrome battery, CPU, RAM, and storage info widget</string>
     <string name="vitals_material_you_widget_label">System Info (Material You)</string>
     <string name="vitals_material_you_widget_description">Material You dynamic Expressive System Info dashboard</string>
-    <string name="vitals_config_title">System Info Settings</string>
-    <string name="vitals_config_show_power">Show charge wattage / current (mA)</string>
-    <string name="vitals_config_items_label">Visible Info Modules</string>
+    <string name="vitals_config_title">System Info</string>
+    <string name="vitals_config_show_power">Charging watts and current</string>
+    <string name="vitals_config_items_label">What to show</string>
     <string name="vitals_item_battery">Battery &amp; Temperature</string>
     <string name="vitals_item_cpu">CPU Clock &amp; Thermal</string>
     <string name="vitals_item_ram">Memory (RAM)</string>
     <string name="vitals_item_storage">Storage Free</string>
     <string name="vitals_min_one_kept">At least one info module is required (kept Battery enabled)</string>
-    <string name="vitals_status_root">Telemetry: Root SoC thermal &amp; CPU clock enabled</string>
-    <string name="vitals_status_standard">Telemetry: Standard Battery, Thermal, RAM &amp; Storage (tap Verify Root for CPU clock)</string>
+    <string name="vitals_status_root">Root is active: CPU clock and chip temperature are read directly.</string>
+    <string name="vitals_status_standard">Standard readings. Grant root and WidgetsHub adds CPU clock and chip temperature on its own.</string>
 
     <!-- Quick Toggles Capsule Widgets -->
     <string name="toggles_widget_label">Quick Toggles</string>
@@ -144,29 +139,23 @@
     <string name="toggles_rotate_off">Screen rotation locked</string>
     <string name="toggles_caffeine_on">Caffeine active (30m screen timeout)</string>
     <string name="toggles_caffeine_off">Caffeine off • Standard timeout restored</string>
-    <string name="toggles_config_title">Quick Toggles Settings</string>
-    <string name="toggles_status_root">Backend: Root (Torch + Rotate + Caffeine in 1 tap)</string>
-    <string name="toggles_status_write">Backend: Write Settings (Torch + Rotate + Caffeine)</string>
-    <string name="toggles_status_torch_only">Backend: Torch ready • Grant Write Settings or Root for Rotate &amp; Caffeine</string>
+    <string name="toggles_config_title">Quick Toggles</string>
+    <string name="toggles_status_root">Torch, auto-rotate and Caffeine all work, using root.</string>
+    <string name="toggles_status_write">Torch, auto-rotate and Caffeine are ready.</string>
+    <string name="toggles_status_torch_only">The torch is ready. Auto-rotate and Caffeine need Modify system settings, or root.</string>
 
     <!-- Focus Timer Widgets -->
     <string name="focus_widget_label">Focus Timer</string>
-    <string name="focus_widget_description">Minimalist Pomodoro focus ring &amp; live zero-drain countdown</string>
+    <string name="focus_widget_description">Pomodoro timer: focus, short breaks and a long break, counted down live</string>
     <string name="focus_monochrome_widget_label">Focus Timer (Monochrome)</string>
     <string name="focus_monochrome_widget_description">Monochrome Pomodoro focus ring &amp; countdown</string>
     <string name="focus_material_you_widget_label">Focus Timer (Material You)</string>
     <string name="focus_material_you_widget_description">Material You Pomodoro focus ring &amp; countdown</string>
-    <string name="focus_phase_focus">FOCUS</string>
-    <string name="focus_phase_break">BREAK</string>
+    <string name="focus_phase_focus">Focus</string>
+    <string name="focus_phase_break">Break</string>
     <string name="focus_toggle_desc">Start or pause focus timer</string>
-    <string name="focus_reset_desc">Reset timer or cycle preset</string>
-    <string name="focus_session_done">Focus complete! Ready for a 5m break</string>
-    <string name="focus_break_done">Break finished • Ready for 25m focus</string>
-    <string name="focus_config_title">Focus Timer Settings</string>
-    <string name="focus_config_preset">Timer duration</string>
-    <string name="focus_preset_25">25m</string>
-    <string name="focus_preset_15">15m</string>
-    <string name="focus_preset_5">5m</string>
+    <string name="focus_reset_desc">Reset, or skip to the next phase</string>
+    <string name="focus_config_title">Focus Timer</string>
 
     <!-- Liquid Glass Widget Variant Labels & Descriptions -->
     <string name="ringer_mode_liquid_glass_widget_label">Ringer mode (Liquid Glass)</string>
@@ -188,18 +177,251 @@
     <string name="surface_style_label">Surface style</string>
     <string name="surface_style_default">Default</string>
     <string name="surface_style_translucent">Translucent</string>
-    <string name="surface_style_liquid_glass">Liquid Glass</string>
+    <string name="surface_style_liquid_glass">Glass</string>
     <string name="surface_opacity_label">Background opacity</string>
     <string name="surface_opacity_value_pct">%1$d%%</string>
     <string name="surface_preset_clear">Clear</string>
     <string name="surface_preset_soft">Soft</string>
     <string name="surface_preset_frost">Frost</string>
     <string name="surface_preset_solid">Solid</string>
-    <string name="text_contrast_label">Text contrast (for transparent / glass)</string>
+    <string name="text_contrast_label">Text colour on see-through widgets</string>
     <string name="text_contrast_auto">Auto</string>
     <string name="text_contrast_light">White</string>
     <string name="text_contrast_dark">Dark</string>
-    <string name="surface_apply_all_widgets">Apply surface &amp; opacity to all widgets</string>
+    <string name="surface_apply_all_widgets">Use this look on all widgets</string>
+
+
+    <!-- App -->
+    <string name="hero_title">Make your home screen yours</string>
+    <string name="hero_body">Nine widgets, up to four looks each. Pick a style, tap Add. Long-press any widget on your home screen to fine-tune it.</string>
+    <string name="hero_root_on">Root active</string>
+    <string name="hero_root_off">No root needed</string>
+    <string name="hero_placed_none">None placed yet</string>
+    <plurals name="hero_placed">
+        <item quantity="one">%1$d on your home screen</item>
+        <item quantity="other">%1$d on your home screen</item>
+    </plurals>
+    <string name="level_basic">Basic</string>
+    <string name="level_basic_blurb">Place it and forget it. Clocks, weather and your ringer.</string>
+    <string name="level_intermediate">Intermediate</string>
+    <string name="level_intermediate_blurb">Interactive tools you will tap every day.</string>
+    <string name="level_advanced">Advanced</string>
+    <string name="level_advanced_blurb">System power tools. Root unlocks their full strength.</string>
+    <string name="style_classic">Classic</string>
+    <string name="style_mono">Mono</string>
+    <string name="style_you">You</string>
+    <string name="style_glass">Glass</string>
+    <string name="size_2x1">2×1</string>
+    <string name="size_2x2">2×2</string>
+    <string name="size_clock">4×2 · 4×1 · 1×4</string>
+    <string name="size_toggles">2×1 – 4×1</string>
+    <string name="size_focus">2×1 · 2×2+</string>
+    <string name="size_forecast">2×2 · 4×2+</string>
+    <string name="size_vitals">2×2 – 4×2</string>
+    <string name="size_boost">2×1 · 2×2</string>
+    <string name="cat_clock_blurb">Big, bold time in 11 typefaces. Fits wide strips, squares and tall columns without cutting a digit.</string>
+    <string name="cat_analog_blurb">A dial that takes your wallpaper colours. Add the day, date, time zone or a sweeping seconds dot.</string>
+    <string name="cat_weather_blurb">Now, at a glance. Temperature and conditions in a slim pill. Tap to refresh.</string>
+    <string name="cat_ringer_blurb">Silent, Vibrate, Sound. One tap. With root, Silent skips Do Not Disturb entirely.</string>
+    <string name="cat_toggles_blurb">Torch, auto-rotate and a 30-minute stay-awake switch in one capsule.</string>
+    <string name="cat_focus_blurb">Pomodoro, done right. Focus rounds, short breaks and a long break, counted down live with no battery drain.</string>
+    <string name="cat_forecast_blurb">Your day in one card: the next hours, four days of range bars, rain chance and more. Grows with the widget.</string>
+    <string name="cat_vitals_blurb">Battery, charging watts, temperatures, RAM and storage. Live while the screen is on.</string>
+    <string name="cat_boost_blurb">Free memory and clear caches in one tap. With root, it cleans every app, not just itself.</string>
+    <string name="widget_root_note">Stronger with root. Used automatically once granted.</string>
+    <string name="widget_add">Add to home screen</string>
+    <string name="widget_settings_desc">Widget settings</string>
+    <string name="widget_not_placed">Not on your home screen</string>
+    <plurals name="widget_placed">
+        <item quantity="one">%1$d on your home screen</item>
+        <item quantity="other">%1$d on your home screen</item>
+    </plurals>
+    <string name="preview_desc">Preview of %1$s</string>
+    <string name="pin_added">%1$s added to your home screen</string>
+    <string name="pin_manual_title">Add it from your home screen</string>
+    <string name="pin_manual_body">Your launcher does not let apps add widgets. Long-press an empty spot on your home screen, tap Widgets, find WidgetsHub and drag %1$s into place.</string>
+    <string name="ok">OK</string>
+    <string name="nav_back">Back</string>
+    <string name="analog_clock_label">Analog Clock</string>
+    <string name="analog_clock_widget_label">Analog Clock (Material You)</string>
+
+    <!-- App settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_widgets">All widgets</string>
+    <string name="settings_section_access">Access</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_icon_title">Show app icon</string>
+    <string name="settings_icon_summary">Turn off to keep WidgetsHub out of your app drawer. Open it again from any widget\'s settings or from App info.</string>
+    <string name="settings_icon_hidden">Icon hidden. Long-press a widget and open its settings to come back here.</string>
+    <string name="settings_icon_shown">WidgetsHub is back in your app drawer. Some launchers take a moment to show it.</string>
+    <string name="settings_icon_failed">Could not change the app icon on this device.</string>
+    <string name="settings_haptics_summary">A light tap when you press a widget.</string>
+    <string name="settings_theme_summary">Applies to every widget.</string>
+    <string name="settings_root_title">Root</string>
+    <string name="settings_root_on">WidgetsHub uses it automatically for true Silent, deep cleaning and direct system readings.</string>
+    <string name="settings_root_off">Not needed. Everything works without it. If you grant root in your root manager, WidgetsHub picks it up on its own.</string>
+    <string name="settings_dnd_title">Do Not Disturb access</string>
+    <string name="settings_dnd_summary">Lets Ringer switch to Silent without root.</string>
+    <string name="settings_usage_title">Usage access</string>
+    <string name="settings_usage_summary">Lets Boost &amp; Clean find background apps to close without root.</string>
+    <string name="settings_write_title">Modify system settings</string>
+    <string name="settings_write_summary">Lets Quick Toggles change auto-rotate and screen timeout without root.</string>
+    <string name="settings_version_title">Version</string>
+    <string name="settings_version_summary">WidgetsHub %1$s</string>
+    <string name="settings_source_title">Source code</string>
+    <string name="settings_source_summary">Open source on GitHub.</string>
+    <string name="settings_privacy_title">Private by design</string>
+    <string name="settings_privacy_summary">No ads, no trackers, no analytics. Weather comes from Open-Meteo, and your city is stored encrypted on this phone.</string>
+    <string name="state_active">Active</string>
+    <string name="state_not_granted">Off</string>
+    <string name="state_allowed">Allowed</string>
+    <string name="action_allow">Allow</string>
+
+    <!-- Widget settings sheets -->
+    <string name="config_subtitle">Widget settings</string>
+    <string name="config_open_app">Open app</string>
+    <string name="config_section_look">Look</string>
+    <string name="config_section_theme">Light or dark</string>
+    <string name="config_theme_label">Light or dark (all widgets)</string>
+    <string name="config_section_behaviour">How it works</string>
+    <string name="config_section_cleaning">Cleaning</string>
+    <string name="config_section_shape">Shape</string>
+    <string name="config_section_units">Units and refresh</string>
+    <string name="config_section_location">Location</string>
+    <string name="config_section_face">Clock face</string>
+    <string name="weather_city_privacy">Stored encrypted on this phone. Only the city name is sent to Open-Meteo.</string>
+    <string name="ringer_status_root">Silent uses root, so Do Not Disturb stays off.</string>
+    <string name="ringer_status_dnd">Silent uses Do Not Disturb access.</string>
+    <string name="ringer_status_none">Silent needs Do Not Disturb access. If you grant root instead, it is used automatically.</string>
+    <string name="perm_root_auto_note">Rooted? Grant WidgetsHub in your root manager and come back. It is detected automatically.</string>
+    <string name="clock_font_sample">10:42  ·  %1$s</string>
+    <string name="clock_font_selected">%1$s  ·  Selected</string>
+
+    <!-- Focus timer -->
+    <string name="focus_phase_short">Short break</string>
+    <string name="focus_phase_long">Long break</string>
+    <string name="focus_action_start">Start</string>
+    <string name="focus_action_pause">Pause</string>
+    <string name="focus_action_resume">Resume</string>
+    <string name="focus_ends_at">Ends at %1$s</string>
+    <string name="focus_of_minutes">%1$d min</string>
+    <string name="focus_today_none">No rounds yet today</string>
+    <plurals name="focus_today_count">
+        <item quantity="one">Today: %1$d round · %2$d min</item>
+        <item quantity="other">Today: %1$d rounds · %2$d min</item>
+    </plurals>
+    <string name="focus_done_short">Focus round done. Take a %1$d-minute break.</string>
+    <string name="focus_done_long">Cycle complete. Enjoy a %1$d-minute long break.</string>
+    <string name="focus_break_over">Break over. Ready when you are.</string>
+    <string name="focus_section_timer">Pomodoro plan</string>
+    <string name="focus_config_focus_len">Focus</string>
+    <string name="focus_config_short_break">Short break</string>
+    <string name="focus_config_long_break">Long break</string>
+    <string name="focus_config_rounds">Rounds before the long break</string>
+    <string name="focus_config_autostart">Start the next phase automatically</string>
+    <string name="focus_config_autostart_hint">Changes apply to the next phase. A running timer keeps going.</string>
+    <string name="focus_shape_auto">Pill / Card</string>
+    <string name="focus_min_3">3 min</string>
+    <string name="focus_min_5">5 min</string>
+    <string name="focus_min_10">10 min</string>
+    <string name="focus_min_15">15 min</string>
+    <string name="focus_min_20">20 min</string>
+    <string name="focus_min_25">25 min</string>
+    <string name="focus_min_30">30 min</string>
+    <string name="focus_min_45">45 min</string>
+    <string name="focus_min_60">60 min</string>
+    <string name="focus_rounds_2">2</string>
+    <string name="focus_rounds_3">3</string>
+    <string name="focus_rounds_4">4</string>
+
+    <!-- Weather forecast -->
+    <string name="weather_widget_tap_refresh">Tap to refresh</string>
+    <string name="weather_high_low">H %1$s · L %2$s</string>
+    <string name="weather_feels">Feels %1$s</string>
+    <string name="weather_rain_chance">%1$d%% rain</string>
+    <string name="weather_now">Now</string>
+    <string name="weather_today">Today</string>
+
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_tagline">Widgets that look like they belong on your phone. No ads, no trackers.</string>
+    <string name="about_section_updates">Updates</string>
+    <string name="about_section_community">Community</string>
+    <string name="about_section_credits">Credits</string>
+    <string name="settings_section_privacy_title">Privacy</string>
+    <string name="about_check">Check for updates</string>
+    <string name="about_checking">Checking GitHub…</string>
+    <string name="about_up_to_date">You have the latest version (%1$s).</string>
+    <string name="about_update_ready">Version %1$s is ready to install.</string>
+    <string name="about_last_checked">Last checked %1$s.</string>
+    <string name="about_never_checked">Not checked yet.</string>
+    <string name="about_new">New</string>
+    <string name="about_reminders_summary">Checks GitHub once a day while the app is open. Only the version number and notes are fetched.</string>
+    <string name="about_telegram">Telegram channel</string>
+    <string name="about_telegram_summary">News, updates and support: %1$s</string>
+    <string name="about_issue">Report a problem</string>
+    <string name="about_issue_summary">Opens a new issue on GitHub.</string>
+    <string name="about_weather_credit">Weather data</string>
+    <string name="about_weather_credit_summary">Weather data by Open-Meteo.com, licensed under CC BY 4.0.</string>
+    <string name="about_fonts">Fonts</string>
+    <string name="about_fonts_summary">Google Sans Flex, JetBrains Mono, Outfit, Instrument Serif, DM Serif Display, Bebas Neue, Syne, Space Mono, Audiowide, Pacifico and Caveat, under the SIL Open Font License.</string>
+    <string name="about_libraries">Open-source libraries</string>
+    <string name="about_libraries_summary">Material Components for Android, AndroidX, Kotlin coroutines, libsu and RestrictionBypass.</string>
+    <string name="settings_about_summary">Version %1$s, updates, channel and credits</string>
+    <string name="link_no_app">No app on this phone can open that link.</string>
+
+    <!-- Updates -->
+    <string name="update_title">WidgetsHub %1$s is out</string>
+    <string name="update_versions">%1$s → %2$s</string>
+    <string name="update_no_notes">Bug fixes and improvements.</string>
+    <string name="update_install">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_github">On GitHub</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_downloading">Downloading %1$s of %2$s</string>
+    <string name="update_downloading_unknown">Downloading %1$s</string>
+    <string name="update_installing">Checking the file and installing…</string>
+
+    <!-- First start -->
+    <string name="onb_welcome_title">Welcome to WidgetsHub</string>
+    <string name="onb_welcome_body">Every widget works right away. A few get better with extra access: allow only what you need. You can change this any time in Settings.</string>
+    <string name="onb_access_label">Optional access</string>
+    <string name="onb_access_hint">WidgetsHub never sends anything from your phone. Weather asks Open-Meteo for your city\'s forecast, and that\'s all.</string>
+    <string name="onb_for_ringer">For Ringer mode</string>
+    <string name="onb_for_boost">For Boost &amp; Clean</string>
+    <string name="onb_for_toggles">For Quick Toggles</string>
+    <string name="onb_for_root">For rooted phones</string>
+    <string name="onb_reason_dnd">Android treats Silent as a Do Not Disturb change, so switching to Silent without root needs this.</string>
+    <string name="onb_reason_usage">Shows which apps are running in the background, so Boost &amp; Clean can close them and report what it freed.</string>
+    <string name="onb_reason_write">Lets the widget turn auto-rotate on or off and keep the screen awake for 30 minutes (Caffeine).</string>
+    <string name="onb_root_title">Root</string>
+    <string name="onb_reason_root">Gives true Silent without Do Not Disturb, a system-wide clean and direct CPU readings. Grant WidgetsHub in your root manager and it is used automatically.</string>
+    <string name="onb_root_not_detected">Not detected</string>
+    <string name="state_not_allowed">Not allowed</string>
+    <string name="onb_continue">Continue</string>
+    <string name="onb_start">Start</string>
+    <string name="onb_done_title">You\'re all set</string>
+    <string name="onb_done_body">Pick a widget, tap Add, and long-press it on your home screen any time to fine-tune it.</string>
+    <string name="onb_channel_title">Join the channel</string>
+    <string name="onb_channel_body">New widgets, update news and support, straight from the developer on Telegram.</string>
+    <string name="onb_channel_join">Join on Telegram</string>
+    <string name="onb_updates">Update reminders</string>
+
+
+    <!-- System Info -->
+    <string name="vitals_label_battery">Battery</string>
+    <string name="vitals_label_charging">Charging</string>
+    <string name="vitals_label_ram">Memory</string>
+    <string name="vitals_label_storage">Storage</string>
+    <string name="vitals_label_cpu">CPU</string>
+    <string name="vitals_charging_watts">%1$s W</string>
+    <string name="vitals_charging">Plugged in</string>
+    <string name="vitals_draw_ma">Using %1$d mA</string>
+    <string name="vitals_on_battery">On battery</string>
+    <string name="vitals_free">%1$s free</string>
+    <string name="focus_paused">Paused</string>
 
     <!-- Common -->
     <string name="save_and_apply">Save</string>
