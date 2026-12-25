@@ -7,7 +7,7 @@
     <path
         android:fillColor="#FF000000"
         android:fillType="evenOdd"
-        android:pathData="M33,24 H42 A9,9 0 0 1 51,33 V42 A9,9 0 0 1 42,51 H33 A9,9 0 0 1 24,42 V33 A9,9 0 0 1 33,24 Z M36.2,31.6 H38.8 V36.2 H43 V38.8 H36.2 Z"/>
+        android:pathData="M33,24 H42 A9,9 0 0 1 51,33 V42 A9,9 0 0 1 42,51 H33 A9,9 0 0 1 24,42 V33 A9,9 0 0 1 33,24 Z M35.9,30.6 H39.1 V35.9 H44.6 V39.1 H35.9 Z"/>
     <path
         android:fillColor="#FF000000"
         android:fillType="evenOdd"
